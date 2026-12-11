@@ -184,3 +184,32 @@ export function cardSchedule(map, events, undone = new Set()) {
 
 /** Cards due now, oldest first, at most `limit`. */
 export const dueCards = (cards, now = Date.now(), limit = 10) => cards.filter(c => c.due <= now).sort((a, b) => a.due - b.due).slice(0, limit);
+
+// ---- plan it yourself (docs/18 §6) ----
+export const COACH_SYSTEM = `You coach a vegetarian home cook who is learning to cook by intuition. They wrote their own rough plan for a meal. Coach it; never replace it with your own recipe.
+good: what's sound about it (one to three short points, naming the idea where you can). missing: what would make it better or what they've overlooked (zero to three short points: balance, texture, seasoning, method, timing). uses: the ideas from the cooking map the plan uses (ids exactly as listed). question: one question to make them think (not a quiz). sound: true if a cook following this plan would end up with a good meal. sound_for: the ideas in uses that the plan handles well (ids). title: a short name for their dish. Only suggest vegetarian things. Plain, warm British English.`;
+export const COACH_SCHEMA = { type: "object", additionalProperties: false, required: ["title", "good", "missing", "uses", "question", "sound", "sound_for"], properties: {
+  title: { type: "string" }, good: { type: "array", items: { type: "string" } }, missing: { type: "array", items: { type: "string" } },
+  uses: { type: "array", items: { type: "string" } }, question: { type: "string" }, sound: { type: "boolean" }, sound_for: { type: "array", items: { type: "string" } } } };
+
+export function coachText({ plan, focus, stockLines, alwaysNames, kitNames, mapList, friend = [] }) {
+  return `Their plan:\n"""\n${String(plan).slice(0, 1500)}\n"""\n${focus ? `They're working on: ${focus.id} (${focus.name})${focus.slots ? `, whose slots are ${focus.slots.join(", ")}` : ""}.\n` : ""}
+What's in their kitchen (id | name | amount | where):\n${stockLines.join("\n") || "(nothing listed)"}\nAlways there: ${alwaysNames.join(", ")}\nKit: ${kitNames.join(", ")}.
+${friend.length ? `A friend who cooks by intuition taught them these moves:\n${friend.join("\n")}\n` : ""}
+The cooking map (id | name | slots):\n${mapList.join("\n")}`;
+}
+
+/** Checks the coaching: real ids only, sound_for within uses, nothing that isn't vegetarian, short points. */
+export function checkCoach(raw, map, notVegetarian) {
+  const ids = arr => [...new Set((arr || []).filter(id => map?.byId.has(id)))];
+  const pts = arr => (arr || []).map(x => String(x).trim()).filter(x => x && !notVegetarian(x).length).slice(0, 3).map(x => x.slice(0, 220));
+  const uses = ids(raw?.uses);
+  return { title: String(raw?.title || "Your plan").slice(0, 70), good: pts(raw?.good), missing: pts(raw?.missing), uses,
+    question: String(raw?.question || "").slice(0, 220), sound: !!raw?.sound, sound_for: raw?.sound ? ids(raw?.sound_for).filter(id => uses.includes(id)) : [] };
+}
+
+/** The events a coached plan leaves behind: one plan.coached per idea it handled soundly (this is what makes an idea Yours). */
+export const coachEvents = (coach, plan) => coach.sound_for.map(id => ["plan.coached", { map_id: id, sound: true, title: coach.title, plan: String(plan).slice(0, 500) }]);
+
+/** The idea for writing their plan up as a recipe (the recipe request takes it like one of its own ideas). */
+export const planIdea = (coach, plan, focusId) => ({ title: coach.title, cuisine: "the cook's own", one_line: `Follow the cook's own plan exactly, filling in amounts, timings and method: "${String(plan).slice(0, 1200)}"`, lesson_id: focusId || coach.sound_for[0] || coach.uses[0] || null, to_buy: [] });

@@ -494,6 +494,18 @@ try {
     await evaluate("location.hash = '#/map/principle.browning-is-flavour'; true");
     await until("(t => t.includes('Shown · cooked 1 time') && t.includes('to reach Named'))(document.querySelector('main').textContent.replace(/\\s+/g, ' '))");
   });
+  await check("plan it yourself: from a map page, coached (sound, which counts towards Yours), then written up as a recipe", async () => {
+    await evaluate("location.hash = '#/map/template.traybake'; true"); await until("document.querySelector('.planbtn')");
+    await click(".planbtn"); await until("document.querySelector('#plantext') && document.querySelector('main').textContent.includes('Think in its slots')");
+    api.queue = [msg({ title: "Halloumi and squash traybake", good: ["Roasting the squash first gives it colour."], missing: ["Something sharp to finish: lemon or pickled onion."],
+      uses: ["template.traybake", "technique.roasting-veg"], question: "What will give it crunch?", sound: true, sound_for: ["template.traybake"] }), msg(cmpRecipe(1))];
+    await evaluate("document.querySelector('#plantext').value = 'squash and halloumi traybake, roast the squash first, lemon to finish'; document.querySelector('#planform').requestSubmit(); true");
+    await until("document.querySelector('.coach') && document.querySelector('main').textContent.includes('A sound plan')");
+    await sleep(200); await shot("29-mac-plan");
+    await click("[data-action=planwrite]");
+    await until("location.hash === '#/recipe' && document.querySelector('ol.steps')", 10000);
+    await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('main').textContent.includes('coached as sound')");
+  });
   await check("Review: cards only for cooked ideas; show the answer, mark it, and the summary counts it", async () => {
     await evaluate("location.hash = '#/map'; true"); await until("document.querySelector('a[href=\\'#/review\\']')");
     await click("a[href='#/review']"); await until("document.querySelector('[data-action=reveal]')");

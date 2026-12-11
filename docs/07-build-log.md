@@ -6,6 +6,7 @@ What each stage produced, newest first. Decisions themselves are in 00; this say
 
 | Date | Stage | What was done |
 |---|---|---|
+| 2026-12-12 | 6c: Plan it yourself | `learn.js` coach request/schema/check, `coachEvents`, `planIdea`; `coach.model` setting; `#/plan` and `#/plan/<id>`, Cook › I'll plan it, map *Plan my own*; write-up through the usual recipe checks. A failing check was the test's fake recipe using stock already used up (the app's check was right). Tests: 108 Node, 42 browser |
 | 2026-12-12 | 6b: Review | `learn.js` cardSchedule/dueCards (ladder 1-3-7-16-35 days, miss 10 min); Map tab Review panel with due count; `#/review` (question, show answer, got it / missed it, summary); `card.review` events. Tests: 107 Node, 41 browser |
 | 2026-12-12 | 6a: Levels and fading | `learn.js` levels/nextStep/namedIds; recipe steps gain `detail`; requests carry Named ideas; checks keep `detail` tidy; Map shows levels and the next step; recipe page folds *How*; cooking screen *Show how* records `learn.hint`. Tests: 106 Node, 40 browser |
 | 2026-12-12 | 5c: The notebook | `notebook.js`; recipe steps gain `friend` (a copy of the move); ideas and recipe requests carry her moves; Settings › Notebook, the add sheet, her-rule chips, her way on map pages. Found: the mockup PNGs still showed the old name (the hook can't read images), regenerated (D66). Tests: 104 Node, 40 browser (with a made-up name) |

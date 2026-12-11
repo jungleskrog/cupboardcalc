@@ -69,7 +69,7 @@ async function main() {
   const sheet = createSheet($("#sheet"));
   const toast = createToast($("#toast"));
 
-  const busy = () => route() === "cooking" || cmp?.phase === "running" || sheet.isOpen || !!pending?.reading || session?.phase === "ideas" || session?.phase === "recipe" || !!(document.activeElement?.matches?.("input:not([type=file])") && document.activeElement.value);
+  const busy = () => route() === "cooking" || !!plan?.busy || planWriting || cmp?.phase === "running" || sheet.isOpen || !!pending?.reading || session?.phase === "ideas" || session?.phase === "recipe" || !!(document.activeElement?.matches?.("input:not([type=file])") && document.activeElement.value);
   const syncer = createSyncer({ store, isBusy: busy, onPulled: async () => { await reload(); } });
 
   const route = () => (location.hash.match(/^#\/(\w+)/) || [])[1] || "kitchen";
@@ -135,6 +135,10 @@ async function main() {
       $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id), taught, moves: nbook().moves.filter(m => m.map_id === id), friendLabel: nbook().label, lv: L.levels(events, state.undone) })
         : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] }, L.levels(events, state.undone),
           map ? (cards => ({ due: L.dueCards(cards, Date.now(), 99).length, total: cards.length }))(L.cardSchedule(map, events, state.undone)) : {});
+    } else if (r === "plan") {
+      const id = decodeURIComponent(location.hash.split("/").slice(2).join("/")) || plan?.focus || null;
+      if (id && plan?.focus !== id) plan = { focus: id, text: "" };
+      if (full || !document.activeElement?.matches("#plantext")) $("#view").innerHTML = V.planView(plan, { focus: id && map ? map.byId.get(id) : null, aiReady: aiReady(), writing: planWriting });
     } else if (r === "review") {
       if (!review && map) { const cards = L.cardSchedule(map, events, state.undone); const due = L.dueCards(cards); review = { queue: due.length ? due : [...cards].sort((a, b) => a.due - b.due).slice(0, 5), idx: 0, shown: false, results: [] }; }
       $("#view").innerHTML = V.reviewView(review);
@@ -154,7 +158,10 @@ async function main() {
   // ---- the item sheet and quick add ----
   let cardBusy = null;
   let note = null;
-  let review = null;                                       // the Review session (cards fixed when it starts)                                         // the notebook's add sheet
+  let review = null;
+  let plan = await store.getMeta("plan", null);            // plan it yourself (per device)
+  if (plan?.busy) plan.busy = false;
+  let planWriting = false;                                       // the Review session (cards fixed when it starts)                                         // the notebook's add sheet
   const nbook = () => N.notebook(events, state.undone);
   const itemHtml = pid => V.itemSheet(state, place, pid, { card: L.ingredientCards(events, state.undone).get(pid), cardBusy: cardBusy === pid, aiReady: aiReady() });
   function openItem(pid) { toast.hide(); sheetFor = { kind: "item", pid }; sheet.open(itemHtml(pid), { closed: () => { sheetFor = null; } }); }
@@ -335,6 +342,40 @@ async function main() {
       await store.setMeta("inspire", inspire);
     } catch (e) { toast.show(e instanceof AiUnavailable ? e.message : `Couldn't get ideas: ${e.message}`); }
     inspiring = false; renderKitchenList();
+  }
+
+  // ---- plan it yourself (docs/18 §6) ----
+  const savePlan = () => store.setMeta("plan", plan);
+  async function coachPlan() {
+    const text = ($("#plantext")?.value || "").trim(); if (!text || !map) return;
+    plan = { ...(plan || {}), text, busy: true, coach: null }; render();
+    try {
+      const stock = C.stockContext(state, place), model = C.cookPrefs(events).coachModel, focus = plan.focus ? map.byId.get(plan.focus) : null;
+      const r = await callJson({ key: apiKey, events, model, system: L.COACH_SYSTEM, schema: L.COACH_SCHEMA, maxTokens: 4000, effort: "low",
+        content: [{ type: "text", text: L.coachText({ plan: text, focus, stockLines: stock.lines, alwaysNames: stock.always.map(l => l.split(" | ")[1]), kitNames: C.kitNames(state.kit), mapList: L.mapLines(map), friend: N.moveLines(nbook().moves) }) }],
+        estUsd: estimateUsd(model, { textTokens: 4000, maxOut: 4000 }), kind: "coaching", record: (type, data) => commit([[type, data]]) });
+      const c = L.checkCoach(r.data, map, notVegetarian);
+      c.useNames = c.uses.map(id => [id, map.byId.get(id).name]); c.soundNames = c.sound_for.map(id => map.byId.get(id).name);
+      plan = { ...plan, busy: false, coach: c, gbp: r.gbp };
+      if (c.sound_for.length) await commit(L.coachEvents(c, text));
+    } catch (e) { plan = { ...plan, busy: false }; toast.show(e instanceof AiUnavailable ? e.message : `Couldn't coach that: ${e.message}`); }
+    await savePlan(); render();
+  }
+  async function writeUpPlan() {
+    if (!plan?.coach) return;
+    planWriting = true; render();
+    try {
+      const opts = { ...DEFAULT_OPTS, people: cookOpts.people, nights: cookOpts.nights === "auto" ? "auto" : +cookOpts.nights, text: plan.text };
+      const idea = L.planIdea(plan.coach, plan.text, plan.focus), friend = nbook().moves;
+      const req = C.recipeRequest({ idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: L.mapLines(map), met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)) });
+      const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
+        check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
+      session = { recipe: r.value, notes: r.notes, gbp: r.gbp, fromPlan: true };
+      await commit([["recipe.saved", { recipe: r.value, place, opts, fromPlan: true }]]);
+      await saveSession();
+      planWriting = false;
+      if (route() === "plan") location.hash = "#/recipe"; else toast.show(`Recipe ready: ${r.value.title}`);
+    } catch (e) { planWriting = false; toast.show(e instanceof AiUnavailable ? e.message : `Couldn't write it up: ${e.message}`); render(); }
   }
 
   // ---- the friend's notebook (docs/18 §7) ----
@@ -582,6 +623,8 @@ async function main() {
     }
     // easy upkeep
     if (d.action === "noteadd") return openNote();
+    if (d.action === "planwrite") return writeUpPlan();
+    if (d.coachmodel) return commit([["coach.model", { model: d.coachmodel }]], { undoText: "Coaching model changed" });
     if (note?.phase === "review" && b.closest(".sheet")) {
       if (d.notekeep) { const m = note.moves[+d.notekeep]; m.keep = !m.keep; return paintNote(); }
       if (d.action === "notesave") return saveNote();
@@ -689,6 +732,7 @@ async function main() {
     }
     if (f.id === "cookedform") return workOutCooked();
     if (f.id === "noteform") return readNote();
+    if (f.id === "planform") return coachPlan();
     if (f.id === "shopform") { const n = $("#shopadd").value.trim(); if (n) await commit([["shop.add", { name: n }]], { undoText: `${n} added` }); return; }
     if (f.id === "cuisineform") { const c = $("#newcuisine").value.trim(); if (c) { const cur = C.cookPrefs(events).cuisines; if (!cur.includes(c)) await commit([["cuisines.set", { items: [...cur, c] }]], { undoText: `Added ${c}` }); } return; }
     if (f.id === "placeform") { const n = $("#newplace").value.trim(); if (n) await commit([K.addPlace(n)], { undoText: `Added ${n}` }); return; }
@@ -707,6 +751,7 @@ async function main() {
       if (ex) { a.location = ex.location; a.counted = ex.amount === "count"; }
       savePending();
     }
+    if (e.target.id === "plantext") { plan = { ...(plan || {}), text: e.target.value }; savePlan(); }
     if (e.target.id === "mealnote" && finishing) { finishing.note = e.target.value; saveFinishing(); }
     if (e.target.id === "cooktext") { cookOpts.text = e.target.value; saveOpts(); }
     if (e.target.id === "ksearch") { filter = e.target.value; renderKitchenList(); }

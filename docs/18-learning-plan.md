@@ -1,6 +1,6 @@
 # 18: Stages 5–6 plan: the learning layer
 
-> Status: **agreed with the cook's answers** (D55–D58) · 2026-12-11. 5a built (v0.10.0); the map's content still open to the cook's review. Builds on docs/02 (how CupboardCalc
+> Status: **agreed with the cook's answers** (D55–D58) · 2026-12-11. Stages 5a–6c all built (v0.15.0, 2026-12-12); the map's content still open to the cook's review. Builds on docs/02 (how CupboardCalc
 > teaches), which says *what* the learning is; this says *how it's built*, step by step.
 
 **Goal:** the cook gets better at cooking *by intuition*: they recognise the pattern ("this is a braise"), know the

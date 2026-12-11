@@ -10,12 +10,13 @@ const SHARES = ["all", "most", "half", "a little"];
 
 /** Cook settings from the (synced) log. */
 export function cookPrefs(events) {
-  let cuisines = [...CUISINES], model = DEFAULT_MODEL;
+  let cuisines = [...CUISINES], model = DEFAULT_MODEL, coachModel = DEFAULT_MODEL;
   for (const e of events) {
     if (e.type === "cuisines.set" && Array.isArray(e.items) && e.items.length) cuisines = e.items.map(String);
     if (e.type === "cook.model" && MODELS.some(m => m[0] === e.model)) model = e.model;
+    if (e.type === "coach.model" && MODELS.some(m => m[0] === e.model)) coachModel = e.model;
   }
-  return { cuisines, model };
+  return { cuisines, model, coachModel };
 }
 
 /** Cuisines in rotation order: never cooked first (in list order), then least recently cooked. */

@@ -47,6 +47,8 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 
 - **Review** (Map tab, optional): cards on ideas you've cooked. *Show answer*, then *Got it* or *Missed it*; right ones come back later each time, misses soon. A right answer counts towards *Named*.
 
+- **Plan it yourself**: *I'll plan it* on the Cook tab, or *Plan my own…* on a map page. Write a rough plan, *Coach me*, adjust and coach again if you like, then *Write it up as a recipe* and cook it. A sound plan for a Named idea makes it **Yours**.
+
 ### The notebook (Stage 5)
 - Settings › **Notebook**: her name (optional; shown as "…'s rule"), then **Add something she sent**: paste from your Notes app → *Read it* → keep the moves that are really hers → *Keep*. Her moves then turn up in recipes (on the steps that follow them) and on the map.
 

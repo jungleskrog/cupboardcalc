@@ -209,6 +209,8 @@ export function describe(e, state) {
     case "friend.move": return `Notebook: ${e.text}`;
     case "notebook.name": return "Notebook name changed";
     case "card.review": return `Review: ${e.right ? "got" : "missed"} a card`;
+    case "plan.coached": return `Your plan "${e.title}" coached as sound`;
+    case "coach.model": return "Changed the coaching model";
     case "receipt.scan": return `Receipt${e.store ? ` from ${e.store}` : ""}${e.date ? `, ${e.date}` : ""}: ${e.added} item${e.added === 1 ? "" : "s"} added`;
     case "budget.set": return `AI budget set to £${e.capGbp}`;
     case "recipe.saved": return `Recipe: ${e.recipe?.title || "a recipe"}`;

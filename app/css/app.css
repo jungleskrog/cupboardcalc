@@ -331,3 +331,7 @@ details.howto summary { cursor: pointer; color: var(--leaf); font-weight: 600; f
 /* ---- 6b: Review ---- */
 .block { display: block; } .reviewcard .q { font-size: 21px; line-height: 1.35; margin: 4px 0 14px; } .reviewcard .a { font-size: 17px; background: var(--leaf-soft); border-radius: 12px; padding: 10px 12px; }
 p.big { font-family: var(--serif); font-size: 26px; margin: 6px 0; }
+
+/* ---- 6c: plan it yourself ---- */
+.coach ul { margin: 4px 0 6px; padding-left: 20px; } .coach li { margin: 3px 0; } .coach .field { margin: 12px 0 4px; }
+.banner.okbanner { background: var(--leaf-soft); } .planbtn { margin: 6px 0 4px; }

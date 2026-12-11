@@ -5,7 +5,7 @@ import * as L from "../app/js/learn.js";
 import { checkRecipe, checkIdeas } from "../app/js/checks.js";
 import * as K from "../app/js/kitchen.js";
 import { makeEvent } from "../app/js/events.js";
-import { ideasRequest, recipeRequest, stockContext } from "../app/js/cook.js";
+import { ideasRequest, recipeRequest, stockContext, cookPrefs } from "../app/js/cook.js";
 
 const map = L.indexMap(L.MAP_FILES.flatMap(f => JSON.parse(readFileSync(`app/map/${f}.json`, "utf8"))));
 let t = Date.UTC(2026, 11, 12);
@@ -154,4 +154,20 @@ test("review: only met ideas' cards; right answers space out (1, 3, 7… days); 
   const miss = review(false, T + 5 * 864e5);
   const after = L.cardSchedule(map, [...events, r1, r2, miss]).find(c => c.id === card);
   assert.equal(after.due, T + 5 * 864e5 + 10 * 60e3); assert.equal(after.streak, 0);
+});
+
+test("plan it yourself: coaching is checked; a sound plan leaves plan.coached for the ideas it handled, which makes a Named idea Yours", () => {
+  const raw = { title: "Squash lasagna", good: ["Ricotta and lemon is a bright creamy layer.", "Add anchovies for depth."], missing: ["A drier filling: roast the squash first."],
+    uses: ["template.lasagna", "technique.roasting-veg", "principle.made-up"], question: "What will cut the richness?", sound: true, sound_for: ["template.lasagna", "principle.acid-brightens"] };
+  const c = L.checkCoach(raw, map, notVegetarian);
+  assert.deepEqual(c.uses, ["template.lasagna", "technique.roasting-veg"]);
+  assert.deepEqual(c.sound_for, ["template.lasagna"], "only ideas the plan uses");
+  assert.equal(c.good.length, 1, "the anchovy point is dropped");
+  assert.equal(L.checkCoach({ ...raw, sound: false }, map, notVegetarian).sound_for.length, 0);
+  const evs = L.coachEvents(c, "my plan");
+  assert.deepEqual(evs.map(([t, d]) => [t, d.map_id, d.sound]), [["plan.coached", "template.lasagna", true]]);
+  const idea = L.planIdea(c, "Squash, ricotta, lemon, sage", "template.lasagna");
+  assert.equal(idea.lesson_id, "template.lasagna"); assert.match(idea.one_line, /Follow the cook's own plan exactly/);
+  const p = cookPrefs([{ type: "coach.model", model: "claude-sonnet-5-5" }]);
+  assert.equal(p.coachModel, "claude-sonnet-5-5");
 });

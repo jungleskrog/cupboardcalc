@@ -198,6 +198,8 @@ export function settingsView({ state, device, syncer, events, snapshots, ai, nb 
       <div class="field">RECIPE MODEL</div>
       <div class="chips">${MODELS.map(([id, label, cost]) => `<button class="pill${ai.model === id ? " on" : ""}" data-model="${id}">${label} <small>${cost}</small></button>`).join("")}</div>
       <p class="quiet small">Haiku until the side-by-side test picks the cheapest one that's good enough. <a href="#/compare">Compare the models</a></p>
+      <div class="field">COACHING MODEL (PLAN IT YOURSELF)</div>
+      <div class="chips">${MODELS.map(([id, label]) => `<button class="pill${ai.coachModel === id ? " on" : ""}" data-coachmodel="${id}">${label}</button>`).join("")}</div>
       <div class="field">CUISINES IN THE ROTATION</div>
       <div class="chips">${[...new Set([...CUISINES, ...ai.cuisines])].map(c => `<button class="pill${ai.cuisines.includes(c) ? " on" : ""}" data-cuisine="${esc(c)}">${esc(c)}</button>`).join("")}</div>
       <form id="cuisineform" class="addrow"><input id="newcuisine" placeholder="Add a cuisine" maxlength="30"><button class="btn">Add</button></form>
@@ -330,7 +332,7 @@ export function cookView({ opts, next, useSoon, session, ai, placeName, places, 
         <h2 class="s">Anything else</h2>
         <input id="cooktext" value="${esc(opts.text || "")}" maxlength="200" placeholder='e.g. "Korean", "use the black garlic"'>
         <h2 class="s">Or</h2>
-        <div class="row"><button class="btn ghost" disabled title="Coaching arrives in Stage 6">I'll plan it</button><a class="btn ghost" href="#/journal">Cook again</a></div>
+        <div class="row"><a class="btn ghost" href="#/plan">I'll plan it</a><a class="btn ghost" href="#/journal">Cook again</a></div>
       </div>
       <div class="cookideas">${status}${ideas}</div>
     </div>`;
@@ -576,6 +578,7 @@ export function mapEntryView(e, { map, seen, fillings, taught = [], moves = [], 
       ${leads.length ? `<p class="small"><b>Leads to:</b> ${leads.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}</section>` : ""}
     ${x?.meals?.length ? `<h2 class="s">Your meals with it</h2><section class="card">${x.meals.slice(-6).reverse().map(m => `<div class="ing"><span>${esc(m.title)}${m.lesson ? ` <small class="lesson tiny">the lesson</small>` : ""}</span><span class="quiet">${esc(new Date(m.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</span></div>`).join("")}</section>` : ""}
     ${moves.length ? `<h2 class="s">${esc(friendLabel)} way</h2><section class="card">${moves.map(m => `<p class="small"><span class="friend">${esc(m.kind)}</span> ${esc(m.text)}</p>`).join("")}</section>` : ""}
+    <a class="btn ghost planbtn" href="#/plan/${esc(e.id)}">Plan my own ${esc(e.kind === "template" ? e.name.split(" &")[0].toLowerCase() : "meal with this")}</a>
     ${taught.length ? `<h2 class="s">What your meals taught</h2><section class="card">${taught.map(t => `<p class="small"><b>${esc(t.title)}:</b> "${esc(t.note)}" → ${esc(t.reply)}</p>`).join("")}</section>` : ""}
     <h2 class="s">Cards</h2><section class="card">${e.cards.map(c => `<details class="qa"><summary>${esc(c.q)}</summary><p>${esc(c.a)}</p></details>`).join("")}
       <p class="small quiet">Tap a question for its answer. Spaced review arrives in step 6b.</p></section>`;
@@ -610,4 +613,27 @@ export function reviewView(rv) {
       ${rv.shown ? `<p class="a">${esc(c.a)}</p><div class="row"><button class="btn ghost" data-review="0">Missed it</button><button class="btn" data-review="1">Got it</button></div>`
         : `<button class="btn" data-action="reveal">Show answer</button>`}
       <p class="small quiet"><a href="#/map/${esc(c.map_id)}">About ${esc(c.idea)} ›</a></p></section>`;
+}
+
+// ---- plan it yourself (docs/18 §6) ----
+export function planView(p, { focus, aiReady, writing }) {
+  const head = `<header class="mhead"><h1>Plan it yourself</h1></header>`;
+  const prompt = focus?.slots ? `Think in its slots: ${focus.slots.join(" · ")}.` : "What's the main thing, how will you cook it, what goes with it, how will you finish it?";
+  const c = p?.coach;
+  return `${head}
+    ${focus ? `<p class="small quiet rsum">Working on <a href="#/map/${esc(focus.id)}">${esc(focus.name)}</a>. ${esc(prompt)}</p>` : `<p class="small quiet rsum">${esc(prompt)}</p>`}
+    <form id="planform"><textarea id="plantext" rows="5" maxlength="1500" placeholder="e.g. squash and sage lasagna: roast the squash first, ricotta and lemon as the creamy layer, breadcrumbs on top">${esc(p?.text || "")}</textarea>
+      <div class="row end"><button class="btn"${aiReady && !p?.busy ? "" : " disabled"}>${c ? "Coach me again" : "Coach me"}</button></div></form>
+    ${!aiReady ? `<p class="small quiet">Coaching needs the AI (an API key, and this month's cap not reached).</p>` : ""}
+    ${p?.busy ? `<div class="card center"><div class="spinner"></div><p class="quiet">Reading your plan…</p></div>` : ""}
+    ${c ? `<section class="card coach">
+      <h2 class="sheet-title">${esc(c.title)}</h2>
+      ${c.sound ? `<div class="banner okbanner">A sound plan.${c.sound_for.length ? ` It counts towards making <b>${esc(c.soundNames.join(", "))}</b> yours.` : ""}</div>` : `<div class="banner">Not quite there yet. Have a look at what's missing.</div>`}
+      ${c.good.length ? `<div class="field">GOOD</div><ul>${c.good.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+      ${c.missing.length ? `<div class="field">WORTH ADDING</div><ul>${c.missing.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+      ${c.question ? `<div class="field">THINK ABOUT</div><p>${esc(c.question)}</p>` : ""}
+      ${c.uses.length ? `<div class="field">IDEAS IT USES</div><div class="chips">${c.useNames.map(([id, n]) => `<a class="chip" href="#/map/${esc(id)}">${esc(n)}</a>`).join("")}</div>` : ""}
+      <p class="small quiet">Coached for ${esc(fmtGbp(p.gbp || 0))}.</p>
+      <div class="row end"><button class="btn"${writing || !aiReady ? " disabled" : ""} data-action="planwrite">${writing ? "Writing it up…" : "Write it up as a recipe"}</button></div>
+    </section>` : ""}`;
 }
