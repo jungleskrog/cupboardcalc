@@ -102,3 +102,58 @@ export function ingredientCards(events, undone = new Set()) {
   for (const e of events) if (e.type === "ingredient.card" && !undone.has(e.id)) out.set(e.product, e.card);
   return out;
 }
+
+// ---- levels (docs/18 §3, D57): worked out from what the cook has done; never set by hand; can fall ----
+export const LEVEL_NAMES = ["New", "Shown", "Named", "Yours"];
+export const NAMED_AFTER = 3;
+
+/**
+ * Per idea: { level, cooked, right, wrong, plans, hints, dropped }.
+ *   1 Shown  — cooked once
+ *   2 Named  — cooked 3 times and one right answer (a taste/predict answer while cooking, or a card in Review)
+ *   3 Yours  — Named, and one plan of their own coached as sound (6c)
+ * Drops one level: the idea's cards missed twice in a row (most recent), or its hidden sub-steps opened on 2 of
+ * the last 3 cooked meals that used it.
+ */
+export function levels(events, undone = new Set()) {
+  const seen = exposure(events, undone);
+  const live = events.filter(e => !undone.has(e.id));
+  const out = new Map();
+  const get = id => { if (!out.has(id)) out.set(id, { level: 0, cooked: seen.get(id)?.cooked || 0, right: 0, wrong: 0, cards: [], plans: 0, hints: new Set(), dropped: null }); return out.get(id); };
+  for (const id of seen.keys()) get(id);
+  for (const e of live) {
+    if (!e.map_id) continue;
+    if (e.type === "learn.answer") { const x = get(e.map_id); e.right ? x.right++ : x.wrong++; }
+    if (e.type === "card.review") { const x = get(e.map_id); x.cards.push(!!e.right); if (e.right) x.right++; }
+    if (e.type === "plan.coached" && e.sound) get(e.map_id).plans++;
+    if (e.type === "learn.hint" && e.recipeId) get(e.map_id).hints.add(e.recipeId);
+  }
+  const recipes = new Map(live.filter(e => e.type === "recipe.saved").map(e => [e.id, e.recipe]));
+  const mealsUsing = id => live.filter(e => e.type === "meal.cooked" && recipes.get(e.recipeId) && new Set([...(recipes.get(e.recipeId).map_ids || []), recipes.get(e.recipeId).lesson?.map_id]).has(id));
+  for (const [id, x] of out) {
+    let level = x.cooked >= 1 ? 1 : 0;
+    if (x.cooked >= NAMED_AFTER && x.right >= 1) level = 2;
+    if (level === 2 && x.plans >= 1) level = 3;
+    const lastCards = x.cards.slice(-2);
+    const last3 = mealsUsing(id).slice(-3);
+    const peeked = last3.filter(m => x.hints.has(m.recipeId)).length;
+    if (level >= 2 && lastCards.length === 2 && !lastCards[0] && !lastCards[1]) { level--; x.dropped = "missed its cards twice in a row"; }
+    else if (level >= 2 && last3.length >= 2 && peeked >= 2) { level--; x.dropped = "needed the steps on most recent meals"; }
+    x.level = level;
+  }
+  return out;
+}
+
+/** What it takes to reach the next level, in words. */
+export function nextStep(x) {
+  if (!x || x.level === 0) return "Cook a meal that uses it.";
+  if (x.level === 1) {
+    const more = Math.max(0, NAMED_AFTER - x.cooked);
+    return [more ? `cook it ${more} more time${more > 1 ? "s" : ""}` : "", x.right ? "" : "get one question about it right (while cooking or in Review)"].filter(Boolean).join(" and ").replace(/^./, c => c.toUpperCase()) + " to reach Named.";
+  }
+  if (x.level === 2) return "Plan a meal with it yourself and have it coached as sound to make it Yours.";
+  return "It's yours.";
+}
+
+/** For recipe requests: ideas the cook has Named (or made Yours), so their steps can be written short. */
+export const namedIds = lv => [...lv.entries()].filter(([, x]) => x.level >= 2).map(([id]) => id);

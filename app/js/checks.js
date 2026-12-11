@@ -148,6 +148,8 @@ export function checkRecipe(raw, { state, place, opts, kit, map = null, friend =
     if (st.predict && (!okQ(st.predict) || !st.predict.question)) st.predict = null;
     if (st.predict) st.predict.options = st.predict.options.map(o => String(o).slice(0, 80));
   }
+  // fading help (docs/18 §3): sub-steps behind a tap are a short list of strings, or nothing
+  for (const st of r.steps) st.detail = Array.isArray(st.detail) && st.detail.length && st.detail.every(x => typeof x === "string" && x.trim()) ? st.detail.slice(0, 8).map(x => x.slice(0, 200)) : null;
   // the friend's moves (docs/18 §7): a step points at one by number, or at nothing; the move is copied in, so later
   // changes to the notebook don't alter a saved recipe
   for (const st of r.steps) st.friend = Number.isInteger(st.friend) && friend[st.friend] ? { text: friend[st.friend].text, kind: friend[st.friend].kind } : null;

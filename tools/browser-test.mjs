@@ -217,7 +217,7 @@ try {
     steps: [
       step("s1", "Heat the oven to 200 °C fan.", 1, "active", [], { cue: { text: "Oven on now", lead_minutes: 0 } }),
       step("s2", "Cut the aubergine into chunks, toss with oil and salt.", 5, "active", [], { map_id: "principle.season-in-layers", predict: { question: "Why salt the aubergine now rather than at the end?", options: ["It seasons from within", "It stops it browning", "No reason"], answer: 0 } }),
-      step("s3", "Roast until deep golden.", 22, "waiting", ["s1", "s2"], { why: "Browning is flavour.", map_id: "principle.browning-is-flavour" }),
+      step("s3", "Roast until deep golden.", 22, "waiting", ["s1", "s2"], { why: "Browning is flavour.", map_id: "principle.browning-is-flavour", detail: ["Spread the chunks out on a tray, with gaps.", "Roast at 200 °C fan; turn them halfway."] }),
       step("s4", "Taste a piece, add a squeeze of lemon, taste again; crumble over the feta.", 2, "active", ["s3"], { friend: 1, map_id: "principle.acid-brightens", taste: { do: "Add lemon", notice: "It tastes brighter", options: ["Saltier", "Brighter, lighter", "Sweeter"], answer: 1 } }) ] });
   await check("the notebook: her name, a pasted note read into moves, non-vegetarian ones dropped, the cook keeps what's right", async () => {
     await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('#friendname')");
@@ -285,6 +285,7 @@ try {
   await check("moving on from the roast starts its timer, which counts down", async () => {
     await click("[data-action=stepnext]");
     await until("document.querySelector('[data-action=starttimer]')");
+    await click("[data-action=hint]"); await until("document.querySelector('ol.howlist')?.innerText.includes('turn them halfway')");
     await click("[data-action=stepnext]");
     await until("document.querySelector('.ctimer b')");
     const a = await evaluate("document.querySelector('.ctimer b').textContent"); await sleep(2100);
@@ -491,7 +492,7 @@ try {
     await until("document.querySelector('main').innerText.includes('aubergine chunks') && document.querySelector('main').innerText.includes('Feta and aubergine traybake')");
     await shot("24-mac-map-entry");
     await evaluate("location.hash = '#/map/principle.browning-is-flavour'; true");
-    await until("document.querySelector('main').innerText.includes('Met: cooked 1 time')");
+    await until("(t => t.includes('Shown · cooked 1 time') && t.includes('to reach Named'))(document.querySelector('main').textContent.replace(/\\s+/g, ' '))");
   });
   await check("cook again from the Journal: no AI call, today's gaps marked, cooking starts", async () => {
     const before = api.calls;

@@ -43,6 +43,8 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 
 - While cooking: some steps ask a question **before** showing the step (tap an answer or *Skip*); taste checkpoints ask **What changed?**. A note after a meal gets a short reply naming the idea behind it (in the Journal). In an item's sheet, **What is this?** writes a card on the ingredient.
 
+- **Levels** (Map tab): New, Shown, Named, Yours, with what it takes to reach the next. Once an idea is Named, recipes write it short ("Make a soffritto"); *Show how* brings back the steps, but needing them on most recent meals drops it a level.
+
 ### The notebook (Stage 5)
 - Settings › **Notebook**: her name (optional; shown as "…'s rule"), then **Add something she sent**: paste from your Notes app → *Read it* → keep the moves that are really hers → *Keep*. Her moves then turn up in recipes (on the steps that follow them) and on the map.
 

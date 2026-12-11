@@ -132,8 +132,8 @@ async function main() {
       const seen = L.exposure(events, state.undone);
       const taught = [...L.reflections(events, state.undone).values()].filter(x => x.map_id === id)
         .map(x => { const m = events.find(e => e.id === x.meal); return { title: m?.title || "A meal", note: m?.note || "", reply: x.reply }; });
-      $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id), taught, moves: nbook().moves.filter(m => m.map_id === id), friendLabel: nbook().label })
-        : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] });
+      $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id), taught, moves: nbook().moves.filter(m => m.map_id === id), friendLabel: nbook().label, lv: L.levels(events, state.undone) })
+        : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] }, L.levels(events, state.undone));
     } else if (r === "compare") {
       $("#view").innerHTML = V.compareView(cmp, { est: Cmp.estimate(), left: budget(events).left, hasKey: !!apiKey, stockCount: C.stockContext(state, place).count, confirming: cmpConfirm });
     } else if (r === "journal") {
@@ -282,7 +282,7 @@ async function main() {
     try {
       const stock = C.stockContext(state, place);
       const friend = nbook().moves;
-      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend) });
+      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)) });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
         check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
       session = { ...keep, phase: null, recipe: r.value, notes: r.notes, gbp: r.gbp };
@@ -371,7 +371,7 @@ async function main() {
         }
         for (const m of Cmp.MODEL_IDS) {
           if (r.recipes[m]) continue;
-          const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)) });
+          const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), named: L.namedIds(L.levels(events, state.undone)) });
           try {
             const got = await askChecked({ kind: "compare", ...req, model: m, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
               check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
@@ -542,6 +542,12 @@ async function main() {
         return;
       }
       if (d.action === "pskip") return cookAction(Run.skipPredict);
+      if (d.action === "hint") {
+        const st = Run.step(run);
+        run = { ...run, hinted: [...(run.hinted || []), st.id] }; await saveRun(); render(false);
+        if (st.map_id && run.recipeEventId) await commit([["learn.hint", { map_id: st.map_id, recipeId: run.recipeEventId }]]);
+        return;
+      }
       if (d.tclear) return cookAction(r => Run.clearTimer(r, d.tclear));
       if (d.tplus) return cookAction(r => Run.addMinute(r, d.tplus));
       if (d.cuedone) return cookAction(r => Run.doneCue(r, d.cuedone));

@@ -9,7 +9,7 @@ import { CUISINES, MODELS } from "./cook.js";
 import { schedule } from "./schedule.js";
 import * as Run from "./run.js";
 import * as Cmp from "./compare.js";
-import { KIND_NAMES } from "./learn.js";
+import { KIND_NAMES, LEVEL_NAMES, nextStep } from "./learn.js";
 
 const LEVEL_BARS = { full: 3, some: 2, low: 1, out: 0 };
 const bars = level => `<div class="lvl ${level === "low" ? "low" : ""}" aria-label="${level}">${[1, 2, 3].map(i => `<b class="${i <= LEVEL_BARS[level] ? "" : "e"}"></b>`).join("")}</div>`;
@@ -363,6 +363,7 @@ export function recipeView(session, { products, avail = null, friendLabel = "You
     <section class="card"><h2 class="cardh">Steps</h2>
       <ol class="steps">${r.steps.map(s => `<li>
         <div class="spread"><span>${esc(s.text)}</span><span class="small quiet nowrap">${s.minutes} min</span></div>
+        ${s.detail ? `<details class="howto"><summary>How</summary><ol>${s.detail.map(d => `<li>${esc(d)}</li>`).join("")}</ol></details>` : ""}
         ${s.cue ? `<div class="small cuechip">⏰ ${esc(s.cue.text)}</div>` : ""}
         ${s.friend ? `<div class="small herrule"><span class="friend">${esc(friendLabel)} rule</span> ${esc(s.friend.text)}</div>` : ""}
         ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}${s.map_id ? ` <a class="maplink" href="#/map/${esc(s.map_id)}">on the map ›</a>` : ""}</div>` : ""}
@@ -401,6 +402,8 @@ export function cookingView(run, now = Date.now(), { wake, friendLabel = "Your f
           ${(() => { const a = Run.answered(run, "predict"); return a && !a.skipped ? `<div class="small ${a.right ? "ok" : "miss"}">${a.right ? "✓ Yes" : `Not quite: ${esc(s.predict.options[s.predict.answer])}`}</div>` : ""; })()}
           ${s.taste ? `<div class="tastehead">Taste checkpoint</div>` : ""}
           <div class="stepbig">${esc(s.text)}</div>`}
+          ${s.detail && !(s.predict && !Run.answered(run, "predict")) ? ((run.hinted || []).includes(s.id) ? `<ol class="howlist">${s.detail.map(d => `<li>${esc(d)}</li>`).join("")}</ol>`
+            : `<button class="linkbtn showhow" data-action="hint">Show how</button>`) : ""}
           ${s.timer && !run.timers.some(t => t.step === s.id) ? `<button class="btn ghost tstart" data-action="starttimer">Start the ${s.timer.minutes} min timer now</button>` : ""}
           ${s.why && !(s.predict && !Run.answered(run, "predict")) ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
           ${s.friend && !(s.predict && !Run.answered(run, "predict")) ? `<div class="card herrule"><span class="friend">${esc(friendLabel)} rule</span> ${esc(s.friend.text)}</div>` : ""}
@@ -542,25 +545,27 @@ export function cookedSheet(c, { aiReady }) {
 
 // ---- the Map tab (mockups 9, M5; docs/18 §5) ----
 const dots = n => `<span class="dots">${[1, 2, 3].map(i => `<i class="${i <= n ? "f" : ""}"></i>`).join("")}</span>`;
-const levelOf = x => (x?.cooked ? 1 : 0);   // levels proper arrive in step 6a
-export function mapView(map, seen, teach) {
+const levelOf = x => x?.level || 0;
+export function mapView(map, seen, teach, lv = new Map()) {
   if (!map) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">Loading the map…</p></section>`;
   const met = map.list.filter(e => seen.get(e.id)?.cooked).length;
+  const named = map.list.filter(e => (lv.get(e.id)?.level || 0) >= 2).length;
   return `<header class="mhead"><h1>Map</h1></header>
-    <p class="small quiet rsum">${met} of ${map.list.length} ideas met so far. Every recipe teaches one; they build on each other.</p>
+    <p class="small quiet rsum">${met} of ${map.list.length} ideas met so far${named ? `, ${named} named or yours` : ""}. Every recipe teaches one; they build on each other.</p>
     ${teach.ready.length ? `<section class="card"><h2 class="cardh">Ready to learn</h2><div class="chips">${teach.ready.slice(0, 8).map(e => `<a class="chip" href="#/map/${esc(e.id)}">${esc(e.name)}</a>`).join("")}</div>
       <p class="small quiet">Make me a meal picks its lesson from these.</p></section>` : ""}
     <div class="mapgrid">${KIND_NAMES.map(([k, label]) => `<section><h2 class="s">${label} <em>${map.list.filter(e => e.kind === k).length}</em></h2>
-      <div class="loc">${map.list.filter(e => e.kind === k).map(e => `<a class="item mapitem" href="#/map/${esc(e.id)}"><div class="it-main"><span class="nm">${esc(e.name)}${seen.get(e.id)?.cooked ? `<small>cooked ${seen.get(e.id).cooked}×</small>` : ""}</span>${dots(levelOf(seen.get(e.id)))}</div></a>`).join("")}</div></section>`).join("")}</div>`;
+      <div class="loc">${map.list.filter(e => e.kind === k).map(e => `<a class="item mapitem" href="#/map/${esc(e.id)}"><div class="it-main"><span class="nm">${esc(e.name)}${lv.get(e.id)?.level ? `<small>${LEVEL_NAMES[lv.get(e.id).level]}</small>` : ""}</span>${dots(levelOf(lv.get(e.id)))}</div></a>`).join("")}</div></section>`).join("")}</div>`;
 }
-export function mapEntryView(e, { map, seen, fillings, taught = [], moves = [], friendLabel = "Your friend's" }) {
+export function mapEntryView(e, { map, seen, fillings, taught = [], moves = [], friendLabel = "Your friend's", lv = new Map() }) {
   if (!e) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">That idea isn't on the map. <a href="#/map">Back to the map</a></p></section>`;
   const x = seen.get(e.id);
   const needs = e.needs.map(id => map.byId.get(id)).filter(Boolean);
   const leads = map.list.filter(o => o.needs.includes(e.id));
   return `<header class="mhead"><h1 class="rtitle">${esc(e.name)}</h1></header>
     <p class="small quiet rsum"><a href="#/map">Map</a> › ${esc(KIND_NAMES.find(k => k[0] === e.kind)?.[1] || e.kind)}${e.cuisines?.length ? ` · ${esc(e.cuisines.join(", "))}` : ""}</p>
-    <section class="card"><div class="lvlrow">${dots(levelOf(x))} ${x?.cooked ? `Met: cooked ${x.cooked} time${x.cooked > 1 ? "s" : ""}.` : "Not met yet."}</div><p>${esc(e.summary)}</p>
+    <section class="card"><div class="lvlrow">${dots(levelOf(lv.get(e.id)))} <b>${LEVEL_NAMES[levelOf(lv.get(e.id))]}</b>${x?.cooked ? ` · cooked ${x.cooked} time${x.cooked > 1 ? "s" : ""}` : ""}</div>
+      <p class="small quiet">${esc(nextStep(lv.get(e.id)))}${lv.get(e.id)?.dropped ? ` (Dropped a level: ${esc(lv.get(e.id).dropped)}.)` : ""}</p><p>${esc(e.summary)}</p>
       ${e.taste ? `<div class="taste"><b>Try this:</b> ${esc(e.taste)}</div>` : ""}</section>
     ${e.slots ? `<h2 class="s">The slots <em>what has filled them</em></h2><div class="slots3">${e.slots.map(sl => `<div class="slot3"><div class="k">${esc(sl)}</div>
       ${(fillings[sl] || []).length ? `<ul>${fillings[sl].slice(-4).map(f => `<li>${esc(f.with)}</li>`).join("")}</ul>` : `<p class="small quiet">Nothing yet.</p>`}</div>`).join("")}</div>

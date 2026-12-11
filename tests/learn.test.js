@@ -108,3 +108,30 @@ test("reflection replies and ingredient cards are checked", () => {
   const events = [ev("ingredient.card", { product: "p-black-garlic", card })];
   assert.equal(L.ingredientCards(events).get("p-black-garlic").what, "Fermented garlic.");
 });
+
+test("levels: Shown after one meal; Named after 3 meals and a right answer; Yours after a sound plan; drops when the steps keep being needed", () => {
+  const id = "base.soffritto";
+  const meal = () => cook({ title: "Ragu", cuisine: "Italian", lesson: { map_id: id }, map_ids: [id] });
+  let events = [...meal()];
+  assert.equal(L.levels(events).get(id).level, 1);
+  events.push(...meal(), ...meal());
+  assert.equal(L.levels(events).get(id).level, 1, "3 meals but no right answer yet");
+  assert.match(L.nextStep(L.levels(events).get(id)), /get one question about it right/i);
+  events.push(ev("learn.answer", { map_id: id, kind: "taste", right: true }));
+  assert.equal(L.levels(events).get(id).level, 2);
+  assert.deepEqual(L.namedIds(L.levels(events)), [id]);
+  events.push(ev("plan.coached", { map_id: id, sound: true }));
+  assert.equal(L.levels(events).get(id).level, 3);
+  const two = [...events, ev("card.review", { map_id: id, right: false }), ev("card.review", { map_id: id, right: false })];
+  assert.equal(L.levels(two).get(id).level, 2, "two missed cards in a row drop a level");
+  const recent = events.filter(e => e.type === "meal.cooked").slice(-3);
+  const peek = [...events.filter(e => e.type !== "plan.coached"), ...recent.slice(0, 2).map(m => ev("learn.hint", { map_id: id, recipeId: m.recipeId }))];
+  assert.equal(L.levels(peek).get(id).level, 1, "Named drops to Shown when the steps were needed on 2 of the last 3");
+  assert.equal(L.levels(peek).get(id).dropped, "needed the steps on most recent meals");
+});
+
+test("fading: the request asks for short steps on Named ideas, and sub-steps survive the checks", () => {
+  const rr = recipeRequest({ idea: { title: "x", cuisine: "Italian", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, named: ["base.soffritto"] });
+  assert.match(rr.system, /Fading help: .*base\.soffritto/);
+  assert.match(recipeRequest({ idea: { title: "x", cuisine: "Italian", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 } }).system, /detail is null on every step/);
+});

@@ -81,7 +81,7 @@ export const IDEAS_SCHEMA = { type: "object", additionalProperties: false, requi
     uses: { type: "array", items: { type: "string" } }, to_buy: { type: "array", items: { type: "string" } }, lesson_id: { type: "string" }, lesson: { type: "string" } } } } } };
 
 /** The request for one full recipe. */
-export function recipeRequest({ idea, stock, kit, opts, mapList = null, met = [], friend = [] }) {
+export function recipeRequest({ idea, stock, kit, opts, mapList = null, met = [], friend = [], named = [] }) {
   const system = `You write recipes for CupboardCalc, a kitchen app that teaches cooking. ${COOK}
 Write the full recipe for the chosen idea, cooked from the cook's stock plus always-there basics${opts.cheap === "cheap" ? " only (nothing to buy)" : " (anything else must be marked to_buy)"}.
 
@@ -89,6 +89,7 @@ Ingredients: one line per ingredient. product_id is the stock id exactly as list
 
 Steps: short, in the order to start them; each does one thing. minutes is how long it takes (a whole or half number). kind: "active" if the cook is busy, "waiting" if it cooks by itself (simmer, bake, rest). after lists the ids of steps that must finish first: steps without that dependency run alongside, so the cook does things in parallel (chop while it simmers). Every waiting step over 2 minutes has a timer with a short label. Add a cue where something must be started ahead: preheat the oven, put the kettle on, put a pan of water on to boil ("Put the kettle on now: you'll need boiling water in 4 minutes"), with lead_minutes before the step that needs it.
 Teaching: lesson names one idea the meal teaches (lesson.map_id: ${idea.lesson_id ? `use ${idea.lesson_id}` : "its id on the cooking map"}) and says why in a sentence. A step that shows a cooking idea gets a why of one or two plain sentences and that idea's map_id (not every step; null otherwise). Include at least one taste checkpoint: taste, change one thing (salt, acid, heat, sweetness), taste again, and what to notice; give it a "What changed?" question with three short options (one right, two plausible) and the index of the right one.
+${named.length ? `Fading help: the cook already knows these ideas well (${named.join(", ")}). Where a step does one of them, write the step as just its name and outcome ("Make a soffritto: soft and sweet, about 10 minutes"), set map_id to it, and put the full sub-steps in detail (a short list) for if they need them. All other steps: detail is null.` : "detail is null on every step."}
 ${met.length ? `Predict first: on one or two steps that show an idea the cook has already met (${met.join(", ")}), add predict: a question asked before the step is shown ("The sauce tastes flat: what does it need?"), three short options and the index of the right one. Otherwise predict is null.` : "predict is null on every step (the cook hasn't met any ideas yet)."} map_ids: every idea from the cooking map the recipe uses. If it follows a template from the map, slots says what fills each of that template's slots (template id, slot name exactly as listed, and what fills it in a few words); otherwise slots is empty.
 ${opts.nights > 1 || opts.nights === "auto" ? "If it covers more than one night, give storage: where, how many days, and how to reheat." : ""}
 Quantities for ${opts.people} ${opts.people === 1 ? "person" : "people"} × ${opts.nights === "auto" ? "the nights you chose" : `${opts.nights} night${opts.nights > 1 ? "s" : ""}`}.${opts.quick ? " Total time 30 minutes or less." : ""}`;
@@ -106,12 +107,12 @@ ${mapList.join("\n")}` : ""}`;
 }
 
 const Q3 = { type: "array", items: { type: "string" } };
-const STEP = { type: "object", additionalProperties: false, required: ["id", "text", "minutes", "kind", "after", "timer", "cue", "why", "map_id", "taste", "predict", "friend"],
+const STEP = { type: "object", additionalProperties: false, required: ["id", "text", "minutes", "kind", "after", "timer", "cue", "why", "map_id", "taste", "predict", "friend", "detail"],
   properties: { id: { type: "string" }, text: { type: "string" }, minutes: { type: "number" }, kind: { enum: ["active", "waiting"] },
     after: { type: "array", items: { type: "string" } },
     timer: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["minutes", "label"], properties: { minutes: { type: "number" }, label: { type: "string" } } }] },
     cue: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["text", "lead_minutes"], properties: { text: { type: "string" }, lead_minutes: { type: "number" } } }] },
-    why: nul("string"), map_id: nul("string"), friend: nul("integer"),
+    why: nul("string"), map_id: nul("string"), friend: nul("integer"), detail: { anyOf: [{ type: "null" }, { type: "array", items: { type: "string" } }] },
     taste: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["do", "notice", "options", "answer"], properties: { do: { type: "string" }, notice: { type: "string" }, options: Q3, answer: { type: "integer" } } }] },
     predict: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["question", "options", "answer"], properties: { question: { type: "string" }, options: Q3, answer: { type: "integer" } } }] } } };
 export const RECIPE_SCHEMA = { type: "object", additionalProperties: false,

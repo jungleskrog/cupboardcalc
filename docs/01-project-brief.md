@@ -96,6 +96,7 @@ items are added as the cook reports problems with CupboardCalc.
 
 | Date | Stage | State |
 |---|---|---|
+| 2026-12-12 | 6a: Levels and fading | Built and published: levels from what the cook has done (Shown, Named, Yours; drops), shown on the map with what it takes to go up; Named ideas written short in recipes with *Show how*. 106 logic + 40 browser tests. **Next: 6b, Review cards on the Map tab** |
 | 2026-12-12 | 5c: The notebook | Built and published: Settings › Notebook (her name, paste what she sent, keep her moves), her moves in ideas and recipes, "her rule" on steps, her way on the map. Mockup images regenerated without the old name. 104 logic + 40 browser tests. **Next: 6a, levels and fading help** |
 | 2026-12-12 | 5b: Taste and reflect | Built and published: What changed? on taste checkpoints, predict-first on met ideas, replies to post-meal notes (Journal and map), ingredient cards. A real bug found by the browser test (the card button inside the item sheet did nothing) fixed. 101 logic + 39 browser tests. **Next: 5c, the friend's notebook** |
 | 2026-12-12 | 5a: The map | Built and published: the Map tab (Ready to learn; ideas by kind with dots; idea pages with summary, builds on / leads to, template slots and what has filled them, your meals, cards); recipes speak the map and lessons come from what's next. 98 logic + 37 browser tests. **Cook: reinstall from the new address; review the map (docs/19). Next: 5b** |
