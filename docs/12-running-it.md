@@ -43,6 +43,9 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 
 - While cooking: some steps ask a question **before** showing the step (tap an answer or *Skip*); taste checkpoints ask **What changed?**. A note after a meal gets a short reply naming the idea behind it (in the Journal). In an item's sheet, **What is this?** writes a card on the ingredient.
 
+### The notebook (Stage 5)
+- Settings › **Notebook**: her name (optional; shown as "…'s rule"), then **Add something she sent**: paste from your Notes app → *Read it* → keep the moves that are really hers → *Keep*. Her moves then turn up in recipes (on the steps that follow them) and on the map.
+
 ### Receipts (Stage 2)
 - *＋ Add* › **Scan a receipt**: take a photo (or choose one). On the Mac you can also drop a photo onto the window.
 - Lay the receipt flat, in good light, the whole length in the photo (long receipts are fine).

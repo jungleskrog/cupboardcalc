@@ -71,6 +71,9 @@ one it replaces.
 | D61 | 2026-12-12 | **Taste checkpoints ask "What changed?"** (three options; a wrong answer shows what most people notice) and **predict-first** questions hide a step until answered or skipped; predict-first only on ideas the cook has met. Answers are `learn.answer` events (synced) for levels (6a). A malformed question is dropped, never shown half-made | Guessing first and tasting on purpose make ideas stick (docs/02 §0); never test the untaught |
 | D62 | 2026-12-12 | **Reflection replies** (Haiku, ≈0.05p) run in the background after a meal with a note; one or two sentences naming the idea, linked to the map when it fits; shown in the Journal and on the idea's map page | The note becomes a lesson without waiting |
 | D63 | 2026-12-12 | **Ingredient cards** only on request (*What is this?* in the item sheet, Haiku, ≈0.05p), kept for good; non-vegetarian pairings dropped | Cost only for what the cook is curious about |
+| D64 | 2026-12-12 | **The notebook**: Settings › Notebook takes pasted text; Haiku (≈0.1p) pulls out her moves (template, swap, rule, base, technique), keeping her wording, linked to the map where they fit; non-vegetarian moves dropped; the cook keeps or leaves out each. Her name and words are synced events in the cook's own data only (`notebook.name`, `notebook.add`, `friend.move`) | D8, D55; her way of cooking is the goal, in her words |
+| D65 | 2026-12-12 | Ideas and recipes are **given her moves**; a recipe step that follows one carries a **copy** of the move, shown as "<name>'s rule" on the recipe and cooking screens; her moves also appear on the map pages they belong to | A saved recipe doesn't change if the notebook does later |
+| D66 | 2026-12-12 | The **mockup screenshots** are regenerated whenever the mockups change; the commit hook reads text only, so images must be checked by eye | The rename left the old name in two PNGs until spotted |
 
 ## Proposed, awaiting the cook's yes
 

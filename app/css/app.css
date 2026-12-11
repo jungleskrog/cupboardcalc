@@ -318,3 +318,8 @@ a.chip { text-decoration: none; color: var(--ink); }
 .cooking .ok { color: var(--leaf); font-weight: 600; margin: 4px 0; } .cooking .miss { margin: 4px 0; }
 .taste.big .chips { margin-top: 8px; }
 .ingcard { margin-top: 12px; } .ingcard p { margin: 4px 0; }
+
+/* ---- 5c: the notebook ---- */
+.friend { display: inline-block; font-size: 11.5px; font-weight: 600; background: #EFE7F7; color: #6A3E8E; border-radius: 7px; padding: 1px 7px; margin-right: 4px; }
+html[data-view=cooking] .friend { background: #3A2A47; color: #E3CFF5; }
+.herrule { margin-top: 6px; } .card.herrule { font-size: 14px; }

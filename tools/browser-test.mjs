@@ -218,7 +218,22 @@ try {
       step("s1", "Heat the oven to 200 °C fan.", 1, "active", [], { cue: { text: "Oven on now", lead_minutes: 0 } }),
       step("s2", "Cut the aubergine into chunks, toss with oil and salt.", 5, "active", [], { map_id: "principle.season-in-layers", predict: { question: "Why salt the aubergine now rather than at the end?", options: ["It seasons from within", "It stops it browning", "No reason"], answer: 0 } }),
       step("s3", "Roast until deep golden.", 22, "waiting", ["s1", "s2"], { why: "Browning is flavour.", map_id: "principle.browning-is-flavour" }),
-      step("s4", "Taste a piece, add a squeeze of lemon, taste again; crumble over the feta.", 2, "active", ["s3"], { map_id: "principle.acid-brightens", taste: { do: "Add lemon", notice: "It tastes brighter", options: ["Saltier", "Brighter, lighter", "Sweeter"], answer: 1 } }) ] });
+      step("s4", "Taste a piece, add a squeeze of lemon, taste again; crumble over the feta.", 2, "active", ["s3"], { friend: 1, map_id: "principle.acid-brightens", taste: { do: "Add lemon", notice: "It tastes brighter", options: ["Saltier", "Brighter, lighter", "Sweeter"], answer: 1 } }) ] });
+  await check("the notebook: her name, a pasted note read into moves, non-vegetarian ones dropped, the cook keeps what's right", async () => {
+    await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('#friendname')");
+    await evaluate("(() => { const n = document.querySelector('#friendname'); n.value = 'Sam'; n.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
+    await click("[data-action=noteadd]"); await until("document.querySelector('#notetext')");
+    api.queue = [msg({ title: "Her squash lasagna", moves: [
+      { kind: "swap", text: "Ricotta and lemon instead of béchamel.", applies_to: "lasagna", map_id: "template.lasagna" },
+      { kind: "rule", text: "Always finish beans with something sharp.", applies_to: "beans", map_id: "principle.acid-brightens" },
+      { kind: "rule", text: "A spoon of anchovy paste in the sauce.", applies_to: "sauce", map_id: null },
+      { kind: "technique", text: "Roast the squash until the edges catch.", applies_to: "squash", map_id: "technique.roasting-veg" } ] })];
+    await evaluate("document.querySelector('#notetext').value = 'pasted message text'; document.querySelector('#noteform').requestSubmit(); true");
+    await until("document.querySelectorAll('[data-notekeep]').length === 3");
+    await sleep(250); await shot("27-phone-notebook");
+    await click("[data-notekeep='2']"); await click("[data-action=notesave]");
+    await until("document.querySelector('main').innerText.includes('Her squash lasagna') && document.querySelector('main').innerText.includes('2 moves kept')");
+  });
   await check("Make me a meal: three ideas, a non-vegetarian one dropped, the rotation in the request", async () => {
     api.queue = [msg(ideasReply)]; api.bodies = [];
     await evaluate("location.hash = '#/cook'; true");
@@ -237,6 +252,8 @@ try {
     if (api.bodies.length !== 2 || !/Not vegetarian: bacon/.test(JSON.parse(api.bodies[1]).messages[0].content[0].text)) throw new Error("no retry with the reason");
     const t = await evaluate("document.querySelector('main').innerText");
     if (!/Browning is flavour/.test(t) || !/Taste:/.test(t) || /Bacon/.test(t)) throw new Error(t.slice(0, 300));
+    if (!/Sam's rule Always finish beans with something sharp/.test(t)) throw new Error("no 'Sam's rule' on the step");
+    if (!/0\. \[swap, lasagna\] Ricotta and lemon/.test(JSON.parse(api.bodies[1]).messages[0].content[0].text)) throw new Error("her moves weren't sent");
     await sleep(200); await shot("12-phone-recipe");
   });
   await check("a recipe that fails twice is shown as an honest error, not used", async () => {

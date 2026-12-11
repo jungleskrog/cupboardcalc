@@ -148,7 +148,7 @@ export function budgetNote(b) {
   return "";
 }
 
-export function settingsView({ state, device, syncer, events, snapshots, ai }) {
+export function settingsView({ state, device, syncer, events, snapshots, ai, nb = { name: "", sources: [], moves: [] } }) {
   const st = syncer.stats || {};
   const connected = syncer.status.state !== "off";
   const recent = events.filter(e => !state.undone.has(e.id) && describe(e, state)).slice(-30).reverse();
@@ -201,6 +201,13 @@ export function settingsView({ state, device, syncer, events, snapshots, ai }) {
       <div class="field">CUISINES IN THE ROTATION</div>
       <div class="chips">${[...new Set([...CUISINES, ...ai.cuisines])].map(c => `<button class="pill${ai.cuisines.includes(c) ? " on" : ""}" data-cuisine="${esc(c)}">${esc(c)}</button>`).join("")}</div>
       <form id="cuisineform" class="addrow"><input id="newcuisine" placeholder="Add a cuisine" maxlength="30"><button class="btn">Add</button></form>
+    </section>
+    <section class="card">
+      <h2 class="cardh">Notebook</h2>
+      <p class="quiet small">Recipes and tips from a friend who cooks by intuition. Paste what she sent; her moves are pulled out for you to keep. Her name and words stay in your own data, never anywhere public.</p>
+      <label class="field">HER NAME (SHOWN AS "…'S RULE")<input id="friendname" value="${esc(nb.name)}" maxlength="30" placeholder="optional"></label>
+      ${nb.sources.length ? `<ul class="hist">${nb.sources.map(src => `<li><span>${esc(src.title)}<small>${src.moves.length} move${src.moves.length === 1 ? "" : "s"} kept · ${esc(ago(src.at))}</small></span></li>`).join("")}</ul>` : ""}
+      <button class="btn ghost" data-action="noteadd"${ai.budget.capped || !ai.keyTail ? " disabled" : ""}>Add something she sent</button>
     </section>
     <section class="card">
       <h2 class="cardh">Places</h2>
@@ -329,7 +336,7 @@ export function cookView({ opts, next, useSoon, session, ai, placeName, places, 
     </div>`;
 }
 
-export function recipeView(session, { products, avail = null }) {
+export function recipeView(session, { products, avail = null, friendLabel = "Your friend's" }) {
   const r = session?.recipe;
   if (!r) return `<header class="mhead"><h1>Recipe</h1></header><section class="card"><p class="quiet">No recipe yet. Use Make me a meal on the Cook tab.</p></section>`;
   let sch = null; try { sch = schedule(r.steps); } catch {}
@@ -357,6 +364,7 @@ export function recipeView(session, { products, avail = null }) {
       <ol class="steps">${r.steps.map(s => `<li>
         <div class="spread"><span>${esc(s.text)}</span><span class="small quiet nowrap">${s.minutes} min</span></div>
         ${s.cue ? `<div class="small cuechip">⏰ ${esc(s.cue.text)}</div>` : ""}
+        ${s.friend ? `<div class="small herrule"><span class="friend">${esc(friendLabel)} rule</span> ${esc(s.friend.text)}</div>` : ""}
         ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}${s.map_id ? ` <a class="maplink" href="#/map/${esc(s.map_id)}">on the map ›</a>` : ""}</div>` : ""}
         ${s.taste ? `<div class="taste"><b>Taste:</b> ${esc(s.taste.do)} <span class="quiet">Notice: ${esc(s.taste.notice)}</span></div>` : ""}
       </li>`).join("")}</ol>
@@ -365,7 +373,7 @@ export function recipeView(session, { products, avail = null }) {
 }
 
 // ---- the cooking screen (mockups 5, 6, M4) ----
-export function cookingView(run, now = Date.now(), { wake } = {}) {
+export function cookingView(run, now = Date.now(), { wake, friendLabel = "Your friend's" } = {}) {
   if (!run) return `<section class="card"><p>Nothing cooking. <a href="#/cook">Make me a meal</a>.</p></section>`;
   const r = run.recipe, s = Run.step(run), n = r.steps.length, p = Run.plan(run);
   const here = p.rows.find(x => x.id === s.id)?.start ?? 0, total = p.total || 1;
@@ -395,6 +403,7 @@ export function cookingView(run, now = Date.now(), { wake } = {}) {
           <div class="stepbig">${esc(s.text)}</div>`}
           ${s.timer && !run.timers.some(t => t.step === s.id) ? `<button class="btn ghost tstart" data-action="starttimer">Start the ${s.timer.minutes} min timer now</button>` : ""}
           ${s.why && !(s.predict && !Run.answered(run, "predict")) ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
+          ${s.friend && !(s.predict && !Run.answered(run, "predict")) ? `<div class="card herrule"><span class="friend">${esc(friendLabel)} rule</span> ${esc(s.friend.text)}</div>` : ""}
           ${s.taste && !(s.predict && !Run.answered(run, "predict")) ? `<div class="taste big"><b>${esc(s.taste.do)}</b>
             ${s.taste.options ? (() => { const a = Run.answered(run, "taste");
               return a ? `<div class="small ${a.right ? "ok" : "miss"}">${a.right ? "✓ Yes" : `Most people notice: ${esc(s.taste.options[s.taste.answer])}`}</div><div class="quiet">${esc(s.taste.notice)}</div>`
@@ -544,7 +553,7 @@ export function mapView(map, seen, teach) {
     <div class="mapgrid">${KIND_NAMES.map(([k, label]) => `<section><h2 class="s">${label} <em>${map.list.filter(e => e.kind === k).length}</em></h2>
       <div class="loc">${map.list.filter(e => e.kind === k).map(e => `<a class="item mapitem" href="#/map/${esc(e.id)}"><div class="it-main"><span class="nm">${esc(e.name)}${seen.get(e.id)?.cooked ? `<small>cooked ${seen.get(e.id).cooked}×</small>` : ""}</span>${dots(levelOf(seen.get(e.id)))}</div></a>`).join("")}</div></section>`).join("")}</div>`;
 }
-export function mapEntryView(e, { map, seen, fillings, taught = [] }) {
+export function mapEntryView(e, { map, seen, fillings, taught = [], moves = [], friendLabel = "Your friend's" }) {
   if (!e) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">That idea isn't on the map. <a href="#/map">Back to the map</a></p></section>`;
   const x = seen.get(e.id);
   const needs = e.needs.map(id => map.byId.get(id)).filter(Boolean);
@@ -559,7 +568,22 @@ export function mapEntryView(e, { map, seen, fillings, taught = [] }) {
     ${needs.length || leads.length ? `<section class="card">${needs.length ? `<p class="small"><b>Builds on:</b> ${needs.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}
       ${leads.length ? `<p class="small"><b>Leads to:</b> ${leads.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}</section>` : ""}
     ${x?.meals?.length ? `<h2 class="s">Your meals with it</h2><section class="card">${x.meals.slice(-6).reverse().map(m => `<div class="ing"><span>${esc(m.title)}${m.lesson ? ` <small class="lesson tiny">the lesson</small>` : ""}</span><span class="quiet">${esc(new Date(m.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</span></div>`).join("")}</section>` : ""}
+    ${moves.length ? `<h2 class="s">${esc(friendLabel)} way</h2><section class="card">${moves.map(m => `<p class="small"><span class="friend">${esc(m.kind)}</span> ${esc(m.text)}</p>`).join("")}</section>` : ""}
     ${taught.length ? `<h2 class="s">What your meals taught</h2><section class="card">${taught.map(t => `<p class="small"><b>${esc(t.title)}:</b> "${esc(t.note)}" → ${esc(t.reply)}</p>`).join("")}</section>` : ""}
     <h2 class="s">Cards</h2><section class="card">${e.cards.map(c => `<details class="qa"><summary>${esc(c.q)}</summary><p>${esc(c.a)}</p></details>`).join("")}
       <p class="small quiet">Tap a question for its answer. Spaced review arrives in step 6b.</p></section>`;
+}
+
+// ---- the notebook (docs/18 §7) ----
+export function noteSheet(n, { label }) {
+  if (n.phase === "paste") return `<h2 class="sheet-title">Add to the notebook</h2>
+    <form id="noteform"><textarea id="notetext" rows="8" maxlength="6000" placeholder="Paste a recipe or tip she sent (from your Notes app)">${esc(n.text || "")}</textarea>
+    <p class="small quiet">CupboardCalc pulls out her moves (dish shapes she riffs on, swaps, rules of thumb) for you to check. About 0.1p.</p>
+    <div class="row end"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Read it</button></div></form>`;
+  if (n.phase === "reading") return `<h2 class="sheet-title">Add to the notebook</h2><div class="spinner"></div><p class="quiet center">Reading it…</p>`;
+  return `<h2 class="sheet-title">${esc(n.title)}</h2>
+    <p class="small quiet">${n.moves.length ? `Keep the ones that are really ${label === "Your friend's" ? "hers" : esc(label)}. Tap to leave one out.` : "Nothing reusable found in that. You can still keep it for reference."}</p>
+    <div class="loc">${n.moves.map((m, i) => `<div class="used${m.keep ? "" : " off"}"><span>${esc(m.text)}<small class="quiet">${esc(m.kind)}${m.applies_to ? ` · ${esc(m.applies_to)}` : ""}${m.map_id ? " · on the map" : ""}</small></span>
+      <button class="okbox${m.keep ? "" : " no"}" data-notekeep="${i}">${m.keep ? "✓" : "✗"}</button></div>`).join("")}</div>
+    <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="notesave">Keep ${n.moves.filter(m => m.keep).length}</button></div>`;
 }

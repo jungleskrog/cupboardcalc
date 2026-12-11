@@ -46,7 +46,7 @@ They cook in a UK kitchen and are learning to cook by intuition, not just by fol
 Units: metric, oven temperatures in °C for a FAN oven, hob heat as a GAS flame (low, medium, high). British English.`;
 
 /** The request for three ideas. */
-export function ideasRequest({ stock, kit, opts, cuisines, recent, teach = null }) {
+export function ideasRequest({ stock, kit, opts, cuisines, recent, teach = null, friend = [] }) {
   const system = `You suggest meals for CupboardCalc, a kitchen app. ${COOK}
 Suggest exactly three different meals that can be made from the cook's stock plus their always-there basics.
 ${opts.cheap === "cheap" ? "Use only what's listed: nothing to buy." : opts.cheap === "rich" ? "You may add at most one or two things to buy if they make the dish special." : "You may add at most one thing to buy, and only if it really matters."}
@@ -68,7 +68,9 @@ ${opts.text ? `The cook says: "${opts.text}"` : ""}
 Cuisines: ${cuisines.length === 1 ? `all three ideas in ${cuisines[0]} style` : `idea 1 ${cuisines[0]}, idea 2 ${cuisines[1]}, idea 3 ${cuisines[2]}`}.
 Recently cooked (don't repeat): ${recent.join("; ") || "nothing yet"}.${teach ? `
 Ready to learn (ideas the cook hasn't met, groundwork done): ${teach.ready.map(e => `${e.id} (${e.name})`).join("; ") || "none"}.
-To practise: ${teach.practise.map(e => `${e.id} (${e.name})`).join("; ") || "none"}.` : ""}`;
+To practise: ${teach.practise.map(e => `${e.id} (${e.name})`).join("; ") || "none"}.` : ""}${friend.length ? `
+A friend who cooks by intuition taught the cook these moves; an idea may riff on one where it fits:
+${friend.join("\n")}` : ""}`;
   return { system, text };
 }
 
@@ -79,7 +81,7 @@ export const IDEAS_SCHEMA = { type: "object", additionalProperties: false, requi
     uses: { type: "array", items: { type: "string" } }, to_buy: { type: "array", items: { type: "string" } }, lesson_id: { type: "string" }, lesson: { type: "string" } } } } } };
 
 /** The request for one full recipe. */
-export function recipeRequest({ idea, stock, kit, opts, mapList = null, met = [] }) {
+export function recipeRequest({ idea, stock, kit, opts, mapList = null, met = [], friend = [] }) {
   const system = `You write recipes for CupboardCalc, a kitchen app that teaches cooking. ${COOK}
 Write the full recipe for the chosen idea, cooked from the cook's stock plus always-there basics${opts.cheap === "cheap" ? " only (nothing to buy)" : " (anything else must be marked to_buy)"}.
 
@@ -95,19 +97,21 @@ Kitchen stock (id | name | amount | where | notes):
 ${stock.lines.join("\n")}
 Always there (assume available; quote their ids): ${stock.always.join("; ")}
 Kit: ${kitNames(kit).join(", ")}. Nothing else.
-${opts.text ? `The cook said: "${opts.text}"` : ""}${mapList ? `
+${opts.text ? `The cook said: "${opts.text}"` : ""}${friend.length ? `
+A friend who cooks by intuition taught the cook these moves. Use them where they genuinely fit; on a step that follows one, set friend to its number, otherwise null:
+${friend.join("\n")}` : ""}${mapList ? `
 The cooking map (id | name | slots):
 ${mapList.join("\n")}` : ""}`;
   return { system, text };
 }
 
 const Q3 = { type: "array", items: { type: "string" } };
-const STEP = { type: "object", additionalProperties: false, required: ["id", "text", "minutes", "kind", "after", "timer", "cue", "why", "map_id", "taste", "predict"],
+const STEP = { type: "object", additionalProperties: false, required: ["id", "text", "minutes", "kind", "after", "timer", "cue", "why", "map_id", "taste", "predict", "friend"],
   properties: { id: { type: "string" }, text: { type: "string" }, minutes: { type: "number" }, kind: { enum: ["active", "waiting"] },
     after: { type: "array", items: { type: "string" } },
     timer: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["minutes", "label"], properties: { minutes: { type: "number" }, label: { type: "string" } } }] },
     cue: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["text", "lead_minutes"], properties: { text: { type: "string" }, lead_minutes: { type: "number" } } }] },
-    why: nul("string"), map_id: nul("string"),
+    why: nul("string"), map_id: nul("string"), friend: nul("integer"),
     taste: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["do", "notice", "options", "answer"], properties: { do: { type: "string" }, notice: { type: "string" }, options: Q3, answer: { type: "integer" } } }] },
     predict: { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false, required: ["question", "options", "answer"], properties: { question: { type: "string" }, options: Q3, answer: { type: "integer" } } }] } } };
 export const RECIPE_SCHEMA = { type: "object", additionalProperties: false,

@@ -78,7 +78,7 @@ export function checkIdeas(raw, { state, place, opts, map = null }) {
 }
 
 /** One recipe: fixes small slips, lists real problems. */
-export function checkRecipe(raw, { state, place, opts, kit, map = null }) {
+export function checkRecipe(raw, { state, place, opts, kit, map = null, friend = [] }) {
   const problems = [], notes = [];
   const r = structuredClone(raw || {});
   const has = stockOf(state, place);
@@ -148,6 +148,9 @@ export function checkRecipe(raw, { state, place, opts, kit, map = null }) {
     if (st.predict && (!okQ(st.predict) || !st.predict.question)) st.predict = null;
     if (st.predict) st.predict.options = st.predict.options.map(o => String(o).slice(0, 80));
   }
+  // the friend's moves (docs/18 §7): a step points at one by number, or at nothing; the move is copied in, so later
+  // changes to the notebook don't alter a saved recipe
+  for (const st of r.steps) st.friend = Number.isInteger(st.friend) && friend[st.friend] ? { text: friend[st.friend].text, kind: friend[st.friend].kind } : null;
   // the cooking map (docs/18 §2): ids must be real; the lesson's is required, others that aren't on the map are dropped
   if (map) {
     if (!map.byId.has(r.lesson?.map_id)) problems.push(`The lesson's map_id "${r.lesson?.map_id}" isn't on the cooking map: use one of the ids listed.`);
