@@ -205,7 +205,7 @@ try {
     { title: "Feta and aubergine traybake", cuisine: "Greek", minutes: 30, nights: 1, one_line: "Roast aubergine, crumbled feta, oregano.", uses: ["p-aubergine", "p-feta"], to_buy: [], lesson_id: "principle.browning-is-flavour", lesson: "browning is flavour" },
     { title: "Chicken stir-fry", cuisine: "Chinese", minutes: 15, nights: 1, one_line: "x", uses: [], to_buy: [], lesson: "x" },
     { title: "Spicy bean burger bowls", cuisine: "Mexican", minutes: 20, nights: 1, one_line: "Burgers, eggs, a quick salsa.", uses: ["p-spicy-bean-burger", "p-egg"], to_buy: [], lesson: "acid lifts" } ] };
-  const step = (id, text, minutes, kind, after, extra = {}) => ({ id, text, minutes, kind, after, timer: null, cue: null, why: null, map_id: null, taste: null, ...extra });
+  const step = (id, text, minutes, kind, after, extra = {}) => ({ id, text, minutes, kind, after, timer: null, cue: null, why: null, map_id: null, taste: null, predict: null, ...extra });
   const recipe = meat => ({ title: "Feta and aubergine traybake", cuisine: "Greek", people: 1, nights: 1, total_minutes: 30,
     lesson: { name: "Browning is flavour", why: "Colour on the aubergine means taste.", map_id: "principle.browning-is-flavour" }, storage: null,
     map_ids: ["template.traybake", "technique.roasting-veg"], slots: [{ template: "template.traybake", slot: "Veg", with: "aubergine chunks" }, { template: "template.traybake", slot: "Finish", with: "feta and lemon" }],
@@ -216,9 +216,9 @@ try {
       ...(meat ? [{ product_id: null, name: "Bacon lardons", amount: "50 g", use: { count: null, share: null }, to_buy: true }] : []) ],
     steps: [
       step("s1", "Heat the oven to 200 °C fan.", 1, "active", [], { cue: { text: "Oven on now", lead_minutes: 0 } }),
-      step("s2", "Cut the aubergine into chunks, toss with oil and salt.", 5, "active", []),
+      step("s2", "Cut the aubergine into chunks, toss with oil and salt.", 5, "active", [], { map_id: "principle.season-in-layers", predict: { question: "Why salt the aubergine now rather than at the end?", options: ["It seasons from within", "It stops it browning", "No reason"], answer: 0 } }),
       step("s3", "Roast until deep golden.", 22, "waiting", ["s1", "s2"], { why: "Browning is flavour.", map_id: "principle.browning-is-flavour" }),
-      step("s4", "Taste a piece, add a squeeze of lemon, taste again; crumble over the feta.", 2, "active", ["s3"], { taste: { do: "Add lemon", notice: "It tastes brighter" } }) ] });
+      step("s4", "Taste a piece, add a squeeze of lemon, taste again; crumble over the feta.", 2, "active", ["s3"], { map_id: "principle.acid-brightens", taste: { do: "Add lemon", notice: "It tastes brighter", options: ["Saltier", "Brighter, lighter", "Sweeter"], answer: 1 } }) ] });
   await check("Make me a meal: three ideas, a non-vegetarian one dropped, the rotation in the request", async () => {
     api.queue = [msg(ideasReply)]; api.bodies = [];
     await evaluate("location.hash = '#/cook'; true");
@@ -258,8 +258,15 @@ try {
     if (await evaluate("getComputedStyle(document.querySelector('.tabbar')).display") !== "none") throw new Error("tab bar showing");
     await click("[data-cuedone]"); await until("!document.querySelector('.cue')");
   });
+  await check("predict first: the step stays hidden until answered, then says right or not", async () => {
+    await click("[data-action=stepnext]");
+    await until("document.querySelector('.predict') && !document.querySelector('.stepbig')");
+    await sleep(200); await shot("25-phone-predict");
+    await click("[data-pans='0']");
+    await until("document.querySelector('.stepbig') && document.querySelector('.cooking .ok')?.textContent.includes('Yes')");
+  });
   await check("moving on from the roast starts its timer, which counts down", async () => {
-    await click("[data-action=stepnext]"); await click("[data-action=stepnext]");
+    await click("[data-action=stepnext]");
     await until("document.querySelector('[data-action=starttimer]')");
     await click("[data-action=stepnext]");
     await until("document.querySelector('.ctimer b')");
@@ -268,11 +275,11 @@ try {
     if (!/^2[12]:\d\d$/.test(a) || a === b) throw new Error(`${a} → ${b}`);
     await sleep(200); await shot("14-phone-cooking");
   });
-  await check("the taste checkpoint can be ticked off", async () => {
+  await check("the taste question: a wrong answer shows what most people notice", async () => {
     await until("document.querySelector('.tastehead')");
     if (!(await evaluate("document.querySelector('.banner.waitfor')?.innerText.includes('Wait for')"))) throw new Error("no 'wait for the roast' note");
-    await click("[data-action=tasted]");
-    await until("document.querySelector('.taste .ok')");
+    await click("[data-tans='0']");
+    await until("document.querySelector('.taste .miss')?.textContent.includes('Brighter, lighter')");
   });
   await check("leaving keeps the meal: Cook offers to carry on, at the same step", async () => {
     await click("[data-action=leavecook]");
@@ -393,6 +400,16 @@ try {
     await until("[...document.querySelectorAll('.shop .shopitem')].some(r => r.innerText.includes('Black garlic'))");
   });
 
+  await check("an ingredient card is written on request, kept, and anything not vegetarian is left out", async () => {
+    await evaluate("location.hash = '#/kitchen'; true"); await until("document.querySelector('.item[data-pid=p-feta]')");
+    await click(".item[data-pid=p-feta]"); await until("document.querySelector('[data-action=ingcard]')");
+    api.queue = [msg({ what: "A salty, crumbly brined cheese.", goes_with: ["watermelon", "olives", "anchovies", "oregano"], cuisines: ["Greek"], how: "Crumble at the end.", veg_note: "Most feta is made with animal rennet: check the label." })];
+    await click("[data-action=ingcard]");
+    await until("document.querySelector('.ingcard')?.innerText.includes('watermelon, olives, oregano')");
+    await sleep(250); await shot("26-phone-card");
+    await click(".sheet [data-close]");
+  });
+
   await check("only CupboardCalc's own storage exists on the shared origin", async () => {
     const dbs = await evaluate("indexedDB.databases().then(d => d.map(x => x.name))");
     if (!dbs.length || dbs.some(n => !/^cupboardcalc/.test(n))) throw new Error(JSON.stringify(dbs));
@@ -437,8 +454,10 @@ try {
     await evaluate("(() => { const n = document.querySelector('#mealnote'); n.value = 'More lemon next time'; n.dispatchEvent(new Event('input', { bubbles: true })); return true; })()");
     await click("[data-flevel='p-feta:low']");
     await until("document.querySelector(\"[data-flevel='p-feta:low']\")?.classList.contains('on')");
+    api.queue = [msg({ reply: "Richness wants acid: more lemon at the end lifts it.", map_id: "principle.acid-brightens" })];
     await click("[data-action=finishsave]");
     await until("location.hash === '#/journal' && document.querySelector('main').innerText.includes('★★★★☆')");
+    await until("document.querySelector('main').innerText.includes('Richness wants acid')");
     const j = await evaluate("document.querySelector('main').innerText");
     if (!/Feta and aubergine traybake/.test(j) || !/★★★★☆/.test(j) || !/More lemon next time/.test(j)) throw new Error(j.slice(0, 300));
     await evaluate("location.hash = '#/kitchen'; true");

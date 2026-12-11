@@ -68,6 +68,9 @@ one it replaces.
 | D58 | 2026-12-11 | Level thresholds as planned (docs/18 §3); the starting map is broad, no cuisine favoured | The cook's answers |
 | D59 | 2026-12-12 | **The map ships with the app** (`app/map/*.json`) and drives teaching: ideas list *Ready to learn* (not met, groundwork met) and *To practise* (met longest ago), cuisine-matched first; *Make me a meal* asks for a lesson from them (`lesson_id`); recipes carry `map_ids`, the lesson's `map_id` (required, must exist), each step's `map_id`, and template `slots` (checked against the map; unknowns dropped) | Lessons that build on each other (docs/18 §2); the app validates every id |
 | D60 | 2026-12-12 | Until levels arrive (6a), an idea is **met** once a cooked meal used it (dots: one filled) | Honest progress from the start; levels refine it |
+| D61 | 2026-12-12 | **Taste checkpoints ask "What changed?"** (three options; a wrong answer shows what most people notice) and **predict-first** questions hide a step until answered or skipped; predict-first only on ideas the cook has met. Answers are `learn.answer` events (synced) for levels (6a). A malformed question is dropped, never shown half-made | Guessing first and tasting on purpose make ideas stick (docs/02 §0); never test the untaught |
+| D62 | 2026-12-12 | **Reflection replies** (Haiku, ≈0.05p) run in the background after a meal with a note; one or two sentences naming the idea, linked to the map when it fits; shown in the Journal and on the idea's map page | The note becomes a lesson without waiting |
+| D63 | 2026-12-12 | **Ingredient cards** only on request (*What is this?* in the item sheet, Haiku, ≈0.05p), kept for good; non-vegetarian pairings dropped | Cost only for what the cook is curious about |
 
 ## Proposed, awaiting the cook's yes
 

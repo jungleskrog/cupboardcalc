@@ -41,6 +41,8 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 - **Map** tab: *Ready to learn* (what recipes will teach next), then every idea by kind with dots for how far you've got. Tap one for its page: what it is, what it builds on and leads to, a template's slots with what your meals have put in them, your meals with it, and its cards (tap a question for the answer).
 - Recipe pages link the lesson and each *Why?* to its map page.
 
+- While cooking: some steps ask a question **before** showing the step (tap an answer or *Skip*); taste checkpoints ask **What changed?**. A note after a meal gets a short reply naming the idea behind it (in the Journal). In an item's sheet, **What is this?** writes a card on the ingredient.
+
 ### Receipts (Stage 2)
 - *＋ Add* › **Scan a receipt**: take a photo (or choose one). On the Mac you can also drop a photo onto the window.
 - Lay the receipt flat, in good light, the whole length in the photo (long receipts are fine).

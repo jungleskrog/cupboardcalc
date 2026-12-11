@@ -78,7 +78,7 @@ export function kitchenList(state, place, { filter = "", now = Date.now(), shop 
 }
 
 /** The item sheet: amount, where it lives, and its details. */
-export function itemSheet(state, place, pid) {
+export function itemSheet(state, place, pid, { card = null, cardBusy = false, aiReady = false } = {}) {
   const p = state.products.get(pid);
   if (!p) return `<p>That item is gone.</p>`;
   const it = state.stock.get(place)?.get(pid) || { count: 0, level: "out" };
@@ -93,6 +93,11 @@ export function itemSheet(state, place, pid) {
     <div class="field">${p.amount === "count" ? "HOW MANY" : "HOW MUCH"}</div>${amount}
     <div class="field">WHERE IT LIVES</div>
     <div class="chips">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-move="${k}">${l}</button>`).join("")}</div>
+    ${card ? `<div class="card ingcard"><p class="small">${esc(card.what)}</p>
+        ${card.goes_with.length ? `<p class="small"><b>Goes with:</b> ${esc(card.goes_with.join(", "))}</p>` : ""}
+        ${card.cuisines.length ? `<p class="small"><b>Used in:</b> ${esc(card.cuisines.join(", "))}</p>` : ""}
+        ${card.how ? `<p class="small"><b>How:</b> ${esc(card.how)}</p>` : ""}${card.veg_note ? `<p class="small soon">${esc(card.veg_note)}</p>` : ""}</div>`
+      : cardBusy ? `<p class="small quiet">Writing its card…</p>` : `<button class="linkbtn" data-action="ingcard"${aiReady ? "" : " disabled"}>✨ What is this? What goes with it?</button>`}
     <details class="more"><summary>Details</summary>
       <form id="editform" data-pid="${esc(pid)}">
         <label class="field">NAME<input name="name" value="${esc(p.name)}" maxlength="60"></label>
@@ -382,12 +387,19 @@ export function cookingView(run, now = Date.now(), { wake } = {}) {
             <span class="tbtns">${t.done ? `<button data-tclear="${esc(t.step)}">OK</button>` : ""}<button data-tplus="${esc(t.step)}">+1 min</button></span></div>`).join("")}</div>` : ""}
           ${cueList.map(c => `<div class="cue"><span>${esc(c.text)}</span><button data-cuedone="${esc(c.step)}">Done</button></div>`).join("")}
           ${tms.filter(t => !t.done && (s.after || []).includes(t.step)).map(t => `<div class="banner waitfor">Wait for <b>${esc(t.label)}</b>: ${Run.mmss(t.left)} to go. Tidy up or get the next things ready meanwhile.</div>`).join("")}
+          ${s.predict && !Run.answered(run, "predict") ? `<div class="card predict"><div class="tastehead">Before you read on</div><p class="pq">${esc(s.predict.question)}</p>
+            <div class="chips">${s.predict.options.map((o, i) => `<button class="pill" data-pans="${i}">${esc(o)}</button>`).join("")}</div>
+            <button class="linkbtn" data-action="pskip">Skip</button></div>` : `
+          ${(() => { const a = Run.answered(run, "predict"); return a && !a.skipped ? `<div class="small ${a.right ? "ok" : "miss"}">${a.right ? "✓ Yes" : `Not quite: ${esc(s.predict.options[s.predict.answer])}`}</div>` : ""; })()}
           ${s.taste ? `<div class="tastehead">Taste checkpoint</div>` : ""}
-          <div class="stepbig">${esc(s.text)}</div>
+          <div class="stepbig">${esc(s.text)}</div>`}
           ${s.timer && !run.timers.some(t => t.step === s.id) ? `<button class="btn ghost tstart" data-action="starttimer">Start the ${s.timer.minutes} min timer now</button>` : ""}
-          ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
-          ${s.taste ? `<div class="taste big"><b>${esc(s.taste.do)}</b><div class="quiet">Notice: ${esc(s.taste.notice)}</div>
-            ${run.tasted.includes(s.id) ? `<div class="small ok">Tasted ✓</div>` : `<button class="btn ghost small-btn" data-action="tasted">I tasted it</button>`}</div>` : ""}
+          ${s.why && !(s.predict && !Run.answered(run, "predict")) ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
+          ${s.taste && !(s.predict && !Run.answered(run, "predict")) ? `<div class="taste big"><b>${esc(s.taste.do)}</b>
+            ${s.taste.options ? (() => { const a = Run.answered(run, "taste");
+              return a ? `<div class="small ${a.right ? "ok" : "miss"}">${a.right ? "✓ Yes" : `Most people notice: ${esc(s.taste.options[s.taste.answer])}`}</div><div class="quiet">${esc(s.taste.notice)}</div>`
+                : `<div class="quiet">What changed?</div><div class="chips">${s.taste.options.map((o, i) => `<button class="pill" data-tans="${i}">${esc(o)}</button>`).join("")}</div>`; })()
+            : `<div class="quiet">Notice: ${esc(s.taste.notice)}</div>${run.tasted.includes(s.id) ? `<div class="small ok">Tasted ✓</div>` : `<button class="btn ghost small-btn" data-action="tasted">I tasted it</button>`}`}</div>` : ""}
           <div class="nav2"><button class="btn ghost" data-action="stepback"${run.idx === 0 ? " disabled" : ""}>‹ Back</button>
             ${run.idx < n - 1 ? `<button class="btn" data-action="stepnext">Next step</button>` : `<button class="btn" data-action="finishcook">Finish</button>`}</div>
           <p class="small quiet">${s.minutes} min · ${s.kind === "waiting" ? "cooks by itself" : "hands on"}</p>
@@ -419,7 +431,7 @@ export function finishView(f) {
     <div class="row end"><button class="btn ghost" data-action="finishskip">Skip the kitchen</button><button class="btn" data-action="finishsave">Update the kitchen</button></div>`;
 }
 
-export function journalView(j, { fmtDate = d => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) } = {}) {
+export function journalView(j, { replies = new Map(), fmtDate = d => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) } = {}) {
   const stars = n => (n ? "★".repeat(n) + "☆".repeat(5 - n) : "");
   return `
     <header class="mhead"><h1>Journal</h1></header>
@@ -427,6 +439,7 @@ export function journalView(j, { fmtDate = d => new Date(d).toLocaleDateString("
       <div class="spread"><div><div class="cu">${esc(m.cuisine || "")} · ${esc(fmtDate(m.at))}</div><h3>${esc(m.title)}</h3></div><span class="mstars">${stars(m.rating)}</span></div>
       ${m.lesson ? `<span class="lesson">Lesson · ${esc(m.lesson)}</span>` : ""}
       ${m.note ? `<p class="small">"${esc(m.note)}"</p>` : ""}
+      ${replies.get(m.id) ? `<div class="why"><b>The idea:</b> ${esc(replies.get(m.id).reply)}${replies.get(m.id).map_id ? ` <a class="maplink" href="#/map/${esc(replies.get(m.id).map_id)}">on the map ›</a>` : ""}</div>` : ""}
       <p class="small quiet">${m.logged ? "Cooked without CupboardCalc" : `${m.minutes ? `${m.minutes} min · ` : ""}${m.people} ${m.people === 1 ? "person" : "people"}${m.leftovers ? ` · ${m.leftovers} leftover portion${m.leftovers > 1 ? "s" : ""}` : ""}`}</p>
       ${m.recipe ? `<button class="btn ghost small-btn" data-again="${esc(m.recipeId)}">Cook again</button>` : ""}
     </section>`).join("") : `<section class="card"><p class="quiet">Nothing cooked yet. Meals you finish in CupboardCalc appear here, with your rating and what you'd change.</p></section>`}
@@ -531,7 +544,7 @@ export function mapView(map, seen, teach) {
     <div class="mapgrid">${KIND_NAMES.map(([k, label]) => `<section><h2 class="s">${label} <em>${map.list.filter(e => e.kind === k).length}</em></h2>
       <div class="loc">${map.list.filter(e => e.kind === k).map(e => `<a class="item mapitem" href="#/map/${esc(e.id)}"><div class="it-main"><span class="nm">${esc(e.name)}${seen.get(e.id)?.cooked ? `<small>cooked ${seen.get(e.id).cooked}×</small>` : ""}</span>${dots(levelOf(seen.get(e.id)))}</div></a>`).join("")}</div></section>`).join("")}</div>`;
 }
-export function mapEntryView(e, { map, seen, fillings }) {
+export function mapEntryView(e, { map, seen, fillings, taught = [] }) {
   if (!e) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">That idea isn't on the map. <a href="#/map">Back to the map</a></p></section>`;
   const x = seen.get(e.id);
   const needs = e.needs.map(id => map.byId.get(id)).filter(Boolean);
@@ -546,6 +559,7 @@ export function mapEntryView(e, { map, seen, fillings }) {
     ${needs.length || leads.length ? `<section class="card">${needs.length ? `<p class="small"><b>Builds on:</b> ${needs.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}
       ${leads.length ? `<p class="small"><b>Leads to:</b> ${leads.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}</section>` : ""}
     ${x?.meals?.length ? `<h2 class="s">Your meals with it</h2><section class="card">${x.meals.slice(-6).reverse().map(m => `<div class="ing"><span>${esc(m.title)}${m.lesson ? ` <small class="lesson tiny">the lesson</small>` : ""}</span><span class="quiet">${esc(new Date(m.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</span></div>`).join("")}</section>` : ""}
+    ${taught.length ? `<h2 class="s">What your meals taught</h2><section class="card">${taught.map(t => `<p class="small"><b>${esc(t.title)}:</b> "${esc(t.note)}" → ${esc(t.reply)}</p>`).join("")}</section>` : ""}
     <h2 class="s">Cards</h2><section class="card">${e.cards.map(c => `<details class="qa"><summary>${esc(c.q)}</summary><p>${esc(c.a)}</p></details>`).join("")}
       <p class="small quiet">Tap a question for its answer. Spaced review arrives in step 6b.</p></section>`;
 }

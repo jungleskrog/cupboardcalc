@@ -70,3 +70,41 @@ test("the requests carry what to teach next and the map", () => {
   const ideas = checkIdeas({ ideas: [{ title: "Greek salad bowl", cuisine: "Greek", minutes: 15, nights: 1, one_line: "x", uses: [], to_buy: [], lesson_id: "principle.invented", lesson: "x" }] }, { state, place: "home", opts: {}, map });
   assert.equal(ideas.ideas[0].lesson_id, null);
 });
+
+import { notVegetarian } from "../app/js/checks.js";
+test("taste and predict questions: kept when well formed, dropped when not", () => {
+  const state = K.reduce([K.newProduct({ name: "Eggs", location: "fridge", amount: "count" }), K.addStock("home", "p-egg", 6)].map(([a, b]) => ev(a, b)));
+  const base = () => ({ title: "Eggs", cuisine: "French", people: 1, nights: 1, total_minutes: 0, storage: null, lesson: { name: "x", why: "x", map_id: "principle.carryover" }, map_ids: [], slots: [],
+    ingredients: [{ product_id: "p-egg", name: "Eggs", amount: "2", use: { count: 2, share: null }, to_buy: false }, { product_id: null, name: "Water", amount: "1 l", use: { count: null, share: null }, to_buy: false }],
+    steps: [{ id: "s1", text: "Boil the eggs in a saucepan.", minutes: 7, kind: "waiting", after: [], timer: null, cue: null, why: null, map_id: null,
+      taste: { do: "Salt one", notice: "Brighter", options: ["Saltier", "Brighter", "Sweeter"], answer: 1 }, predict: { question: "Off the heat when?", options: ["Early", "Late"], answer: 0 } },
+      { id: "s2", text: "Cool.", minutes: 1, kind: "active", after: ["s1"], timer: null, cue: null, why: null, map_id: null, taste: null, predict: { question: "Q", options: ["a", "b"], answer: 7 } }] });
+  const c = checkRecipe(base(), { state, place: "home", opts: { people: 1, nights: 1 }, kit: K.DEFAULT_KIT, map });
+  assert.deepEqual(c.problems, []);
+  assert.equal(c.recipe.steps[0].taste.answer, 1);
+  assert.equal(c.recipe.steps[0].predict.options.length, 2);
+  assert.equal(c.recipe.steps[1].predict, null);
+  const b = base(); b.steps[0].taste.answer = 9;
+  const c2 = checkRecipe(b, { state, place: "home", opts: { people: 1, nights: 1 }, kit: K.DEFAULT_KIT, map });
+  assert.equal(c2.recipe.steps[0].taste.options, null); assert.equal(c2.recipe.steps[0].taste.do, "Salt one");
+});
+
+test("answers are counted per idea; met ideas feed predict-first", () => {
+  const events = [ev("learn.answer", { map_id: "principle.acid-brightens", kind: "taste", right: true }), ev("learn.answer", { map_id: "principle.acid-brightens", kind: "predict", right: false })];
+  const a = L.answers(events).get("principle.acid-brightens");
+  assert.deepEqual([a.right, a.wrong, a.last], [1, 1, [true, false]]);
+  const seen = new Map([["principle.acid-brightens", { cooked: 2 }], ["template.dal", { cooked: 0 }]]);
+  assert.deepEqual(L.metIds(seen), ["principle.acid-brightens"]);
+  const rr = recipeRequest({ idea: { title: "x", cuisine: "Greek", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, met: [] });
+  assert.match(rr.system, /predict is null on every step/);
+});
+
+test("reflection replies and ingredient cards are checked", () => {
+  assert.deepEqual(L.checkReflect({ reply: " Richness wants acid. ", map_id: "principle.acid-brightens" }, map), { reply: "Richness wants acid.", map_id: "principle.acid-brightens" });
+  assert.equal(L.checkReflect({ reply: "x", map_id: "principle.nope" }, map).map_id, null);
+  assert.equal(L.checkReflect({ reply: "" }, map), null);
+  const card = L.checkCard({ what: "Fermented garlic.", goes_with: ["mushrooms", "anchovies", "butter"], cuisines: ["Korean"], how: "Mash into butter.", veg_note: null }, notVegetarian);
+  assert.deepEqual(card.goes_with, ["mushrooms", "butter"]);
+  const events = [ev("ingredient.card", { product: "p-black-garlic", card })];
+  assert.equal(L.ingredientCards(events).get("p-black-garlic").what, "Fermented garlic.");
+});

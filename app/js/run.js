@@ -4,7 +4,7 @@
 import { schedule } from "./schedule.js";
 
 export function startRun(recipe, now = Date.now(), recipeEventId = null) {
-  return { recipe, recipeEventId, startedAt: now, idx: 0, timers: [], cuesDone: [], tasted: [], finished: false };
+  return { recipe, recipeEventId, startedAt: now, idx: 0, timers: [], cuesDone: [], tasted: [], answered: {}, finished: false };
 }
 
 export const plan = run => schedule(run.recipe.steps);
@@ -59,3 +59,13 @@ export function minutesLeft(run) {
 }
 
 export const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Record an answer to this step's taste or predict question (once). */
+export function answer(run, kind, i) {
+  const s = step(run), q = kind === "taste" ? s.taste : s.predict, key = `${kind}:${s.id}`;
+  if (!q?.options || (run.answered || {})[key]) return { run, rec: null };
+  const rec = { kind, i, right: i === q.answer, map_id: s.map_id || run.recipe.lesson?.map_id || null };
+  return { run: { ...run, answered: { ...(run.answered || {}), [key]: rec } }, rec };
+}
+export const answered = (run, kind) => (run.answered || {})[`${kind}:${step(run).id}`] || null;
+export const skipPredict = run => ({ ...run, answered: { ...(run.answered || {}), [`predict:${step(run).id}`]: { kind: "predict", skipped: true } } });

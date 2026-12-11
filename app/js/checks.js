@@ -141,6 +141,13 @@ export function checkRecipe(raw, { state, place, opts, kit, map = null }) {
   if (r.nights > 1 && !r.storage) problems.push("It covers more than one night but has no storage note.");
   if (!r.steps.some(s => s.taste)) problems.push("No taste checkpoint.");
   if (!r.lesson?.name) problems.push("No lesson named.");
+  // questions (docs/18 §2): a malformed "what changed?" or predict question is dropped, never shown half-made
+  const okQ = q => q && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 4 && q.options.every(o => String(o).trim()) && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length;
+  for (const st of r.steps) {
+    if (st.taste && !okQ(st.taste)) { st.taste.options = null; st.taste.answer = null; }
+    if (st.predict && (!okQ(st.predict) || !st.predict.question)) st.predict = null;
+    if (st.predict) st.predict.options = st.predict.options.map(o => String(o).slice(0, 80));
+  }
   // the cooking map (docs/18 §2): ids must be real; the lesson's is required, others that aren't on the map are dropped
   if (map) {
     if (!map.byId.has(r.lesson?.map_id)) problems.push(`The lesson's map_id "${r.lesson?.map_id}" isn't on the cooking map: use one of the ids listed.`);

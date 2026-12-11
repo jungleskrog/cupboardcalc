@@ -11,7 +11,7 @@ import * as R from "./receipt.js";
 import { callJson, AiUnavailable } from "./ai.js";
 import { budget, estimateUsd, toGbp } from "./prices.js";
 import * as C from "./cook.js";
-import { checkIdeas, checkRecipe, retryText } from "./checks.js";
+import { checkIdeas, checkRecipe, retryText, notVegetarian } from "./checks.js";
 import * as Run from "./run.js";
 import * as F from "./finish.js";
 import * as Cmp from "./compare.js";
@@ -80,7 +80,7 @@ async function main() {
     snapCount = (await store.snapshots()).length;
     if (!state.places.has(place)) place = K.DEFAULT_PLACE.id;
     render(false);
-    if (sheetFor?.kind === "item") sheet.update(V.itemSheet(state, place, sheetFor.pid));
+    if (sheetFor?.kind === "item") sheet.update(itemHtml(sheetFor.pid));
   }
   /** Append events (each [type, data]) and sync; returns them. */
   async function commit(list, { undoText } = {}) {
@@ -129,12 +129,14 @@ async function main() {
     } else if (r === "map") {
       const id = decodeURIComponent(location.hash.split("/").slice(2).join("/"));
       const seen = L.exposure(events, state.undone);
-      $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id) })
+      const taught = [...L.reflections(events, state.undone).values()].filter(x => x.map_id === id)
+        .map(x => { const m = events.find(e => e.id === x.meal); return { title: m?.title || "A meal", note: m?.note || "", reply: x.reply }; });
+      $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id), taught })
         : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] });
     } else if (r === "compare") {
       $("#view").innerHTML = V.compareView(cmp, { est: Cmp.estimate(), left: budget(events).left, hasKey: !!apiKey, stockCount: C.stockContext(state, place).count, confirming: cmpConfirm });
     } else if (r === "journal") {
-      $("#view").innerHTML = V.journalView(F.journal(events, state.undone));
+      $("#view").innerHTML = V.journalView(F.journal(events, state.undone), { replies: L.reflections(events, state.undone) });
     } else if (r === "recipe") {
       $("#view").innerHTML = V.recipeView(session, { products: state.products, avail: session?.recipe ? F.availability(session.recipe, state, place) : null });
     } else if (r === "settings") {
@@ -145,7 +147,20 @@ async function main() {
   }
 
   // ---- the item sheet and quick add ----
-  function openItem(pid) { toast.hide(); sheetFor = { kind: "item", pid }; sheet.open(V.itemSheet(state, place, pid), { closed: () => { sheetFor = null; } }); }
+  let cardBusy = null;
+  const itemHtml = pid => V.itemSheet(state, place, pid, { card: L.ingredientCards(events, state.undone).get(pid), cardBusy: cardBusy === pid, aiReady: aiReady() });
+  function openItem(pid) { toast.hide(); sheetFor = { kind: "item", pid }; sheet.open(itemHtml(pid), { closed: () => { sheetFor = null; } }); }
+  async function writeCard(pid) {
+    const p = state.products.get(pid); if (!p) return;
+    cardBusy = pid; sheet.update(itemHtml(pid));
+    try {
+      const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: L.CARD_SYSTEM, content: [{ type: "text", text: `The ingredient: ${p.name}` }], schema: L.CARD_SCHEMA,
+        maxTokens: 1500, effort: "low", estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 400, maxOut: 1500 }), kind: "ingredient card", record: (type, data) => commit([[type, data]]) });
+      const card = L.checkCard(r.data, notVegetarian);
+      if (card) await commit([["ingredient.card", { product: pid, card }]]);
+    } catch (e) { toast.show(e instanceof AiUnavailable ? e.message : `Couldn't write the card: ${e.message}`); }
+    cardBusy = null; if (sheetFor?.pid === pid) sheet.update(itemHtml(pid));
+  }
   function openQuickAdd() {
     toast.hide(); qaChoices.clear(); sheetFor = { kind: "qa" };
     sheet.open(V.quickAddSheet(state.places.get(place)?.name || "Home"), { closed: () => { sheetFor = null; } });
@@ -263,7 +278,7 @@ async function main() {
     session = { ...keep, phase: "recipe", error: null }; render();
     try {
       const stock = C.stockContext(state, place);
-      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null });
+      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)) });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
         check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
       session = { ...keep, phase: null, recipe: r.value, notes: r.notes, gbp: r.gbp };
@@ -329,7 +344,7 @@ async function main() {
         }
         for (const m of Cmp.MODEL_IDS) {
           if (r.recipes[m]) continue;
-          const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: map ? L.mapLines(map) : null });
+          const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)) });
           try {
             const got = await askChecked({ kind: "compare", ...req, model: m, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
               check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
@@ -398,7 +413,16 @@ async function main() {
       leftovers: touchKitchen ? f.leftovers : null, startedAt: f.startedAt });
     finishing = null; location.hash = "#/journal";
     await saveFinishing(); await store.snapshot("before finishing a meal");
-    await commit(list, { undoText: touchKitchen ? "Meal saved, kitchen updated" : "Meal saved" });
+    const made = await commit(list, { undoText: touchKitchen ? "Meal saved, kitchen updated" : "Meal saved" });
+    const meal = made.find(e => e.type === "meal.cooked");
+    if (meal?.note && aiReady() && map) reflect(meal, f.recipe).catch(e => console.warn("reflect", e));   // in the background; the Journal fills in
+  }
+  async function reflect(meal, recipe) {
+    const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: L.REFLECT_SYSTEM, schema: L.REFLECT_SCHEMA, maxTokens: 1500, effort: "low",
+      content: [{ type: "text", text: L.reflectText({ note: meal.note, title: meal.title, lesson: recipe.lesson?.name, mapList: L.mapLines(map) }) }],
+      estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 2500, maxOut: 1500 }), kind: "reflection", record: (type, data) => commit([[type, data]]) });
+    const ok = L.checkReflect(r.data, map);
+    if (ok) await commit([["meal.reflection", { meal: meal.id, ...ok }]]);
   }
 
   // ---- swipe (phone): drag a row left to show its quick actions ----
@@ -450,6 +474,7 @@ async function main() {
     }
     // the item sheet
     if (sheetFor?.kind === "item" && b.closest(".sheet")) {
+      if (d.action === "ingcard") return writeCard(sheetFor.pid);
       const pid = sheetFor.pid, p = state.products.get(pid), it = state.stock.get(place)?.get(pid);
       if (d.level) await commit([K.setLevel(place, pid, d.level)], { undoText: `${p.name} → ${d.level}` });
       else if (d.count) await commit([K.setCount(place, pid, (it?.count || 0) + +d.count)], { undoText: `${p.name} → ${Math.max(0, (it?.count || 0) + +d.count)}` });
@@ -483,6 +508,13 @@ async function main() {
       if (d.action === "stepback") return cookAction(Run.back);
       if (d.action === "starttimer") { unlockSound(); return cookAction(r => Run.startTimer(r)); }
       if (d.action === "tasted") return cookAction(r => ({ ...r, tasted: [...r.tasted, Run.step(r).id] }));
+      if (d.tans || d.pans) {
+        const { run: r2, rec } = Run.answer(run, d.tans ? "taste" : "predict", +(d.tans || d.pans));
+        run = r2; await saveRun(); render(false);
+        if (rec?.map_id) await commit([["learn.answer", { map_id: rec.map_id, kind: rec.kind, right: rec.right, recipe: run.recipe.title }]]);
+        return;
+      }
+      if (d.action === "pskip") return cookAction(Run.skipPredict);
       if (d.tclear) return cookAction(r => Run.clearTimer(r, d.tclear));
       if (d.tplus) return cookAction(r => Run.addMinute(r, d.tplus));
       if (d.cuedone) return cookAction(r => Run.doneCue(r, d.cuedone));

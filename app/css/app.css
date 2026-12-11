@@ -312,3 +312,9 @@ a.chip { text-decoration: none; color: var(--ink); }
 /* the CupboardCalc wordmark is longer than the mockups' three letters */
 .brand { font-size: 20px !important; letter-spacing: .01em !important; white-space: nowrap; }
 .side .brand { font-size: 19px !important; margin-left: 4px !important; }
+
+/* ---- 5b: questions while cooking, ingredient cards ---- */
+.predict { background: var(--card); } .predict .pq { font-size: 20px; margin: 6px 0 10px; } .predict .linkbtn { margin-top: 8px; color: var(--quiet); }
+.cooking .ok { color: var(--leaf); font-weight: 600; margin: 4px 0; } .cooking .miss { margin: 4px 0; }
+.taste.big .chips { margin-top: 8px; }
+.ingcard { margin-top: 12px; } .ingcard p { margin: 4px 0; }
