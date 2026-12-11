@@ -25,6 +25,7 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 - Every recipe is checked before you see it (vegetarian incl. rennet, only what you have, your kit, timings). If a check fails, CupboardCalc asks Claude once more, then tells you plainly.
 
 - **Start cooking** on the recipe page opens the cooking screen: one step at a time, big and dark. *Next step* starts a step's timer when you move on (or tap *Start the timer now*). Timers ring once (keep the volume up); *+1 min* adds time. Cues ("Oven on now") appear when it's time; tap *Done*. On the Mac: space or → for next, ← back, click a step to jump, Esc to leave.
+- **Where am I?** (under the strip at the top): minutes in, what the plan says you should be doing, what's cooking and what's next. *Pause* if you're interrupted; *Line the plan up with me* if you've drifted.
 - The screen stays awake while cooking. If you leave, the Cook tab offers **Carry on cooking**, timers still right.
 
 - **Finish** on the last step: stars and an optional note, then *What you used* (pre-filled: fix anything wrong), leftovers to the fridge or freezer, **Update the kitchen**. *Skip the kitchen* records the meal only.

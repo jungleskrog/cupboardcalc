@@ -96,6 +96,7 @@ items are added as the cook reports problems with CupboardCalc.
 
 | Date | Stage | State |
 |---|---|---|
+| 2026-12-12 | Cooking clock | Where am I? on the cooking screen (plan by the clock, pause, line up), ready-made first in recipes, the doubled Notice wording fixed. 123 logic + 45 browser tests |
 | 2026-12-12 | 4b: Less logging | Built and published: the Used bar, everyday items estimated, Still got these? before cooking, the pre-shop check, herbs and spices assumed, use-by shown. 121 logic + 45 browser tests |
 | 2026-12-12 | Fixes from first use | The cook's first try: recipe schema too large for the API (fixed: flat format + safety net); Google sign-in mismatch (the redirect address in Google Cloud doesn't match exactly: the cook to correct it); quick add with details, Haiku tidy, food list, count words, suggestions, Always have; level↔count switch bug fixed; to buy only when low; tab icons. 117 logic + 43 browser tests |
 | 2026-12-12 | 6c: Plan it yourself | Built and published: plan, coach, write it up; coaching model setting. **The learning layer (Stages 5–6) is complete.** 108 logic + 42 browser tests. **Next: Stage 7, polish, after the cook's real use** |
