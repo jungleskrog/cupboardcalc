@@ -3,6 +3,7 @@
 // once with them, then shown honestly.
 import { normalName } from "./kitchen.js";
 import { schedule } from "./schedule.js";
+import { isSpice } from "./foods.js";
 
 // ---- vegetarian (D2, D11) ----
 const NOT_VEG = ["beef", "pork", "chicken", "lamb", "mutton", "veal", "turkey", "duck", "goose", "venison", "rabbit", "bacon", "ham", "gammon", "prosciutto",
@@ -102,6 +103,8 @@ export function checkRecipe(raw, { state, place, opts, kit, map = null, friend =
       ing.to_buy = false;
     } else if (id && state.products.get(id)?.always) {
       ing.to_buy = false;
+    } else if (opts.spices && isSpice(ing.name)) {
+      ing.to_buy = false; ing.pantry = true;   // a common dried herb or spice: assumed (D77)
     } else if (!ing.to_buy && !/^(water|boiling water|ice|hot water)$/i.test(String(ing.name).trim())) {
       problems.push(`${ing.name} isn't in this kitchen: use what's there or mark it to buy.`);
     }

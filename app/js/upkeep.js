@@ -1,5 +1,5 @@
 // Easy upkeep (docs/17): "I cooked…", the shopping list and "inspire me". Pure.
-import { LEVELS, isOut, setLevel, setCount } from "./kitchen.js";
+import { LEVELS, isOut, setLevel, setCount, estimate } from "./kitchen.js";
 import { notVegetarian } from "./checks.js";
 
 // ---- "I cooked…" ----
@@ -44,8 +44,9 @@ export function handRows(state, place) {
 }
 
 /** The events: changed rows the cook kept, and the meal for the Journal and the rotation. */
-export function cookedEvents({ rows, title, cuisine, text, place }) {
+export function cookedEvents({ rows, title, cuisine, text, place, meal = true }) {
   const out = rows.filter(r => r.keep && r.to !== r.from).map(r => (r.amount === "count" ? setCount(place, r.id, r.to) : setLevel(place, r.id, r.to)));
+  if (!meal) return out;
   out.push(["meal.logged", { title: String(title || "A meal").slice(0, 80), cuisine: cuisine || null, note: String(text || "").slice(0, 300) || null, place }]);
   return out;
 }
@@ -55,7 +56,7 @@ export function cookedEvents({ rows, title, cuisine, text, place }) {
  * Built by itself from the kitchen (low and out items; always-there items once they've run out) plus things added by
  * hand or from a recipe. Ticking something off (shop.done) hides it until its stock changes again.
  */
-export function shoppingList(state, events, place) {
+export function shoppingList(state, events, place, now = Date.now()) {
   const done = new Map();
   for (const e of events) if (e.type === "shop.done" && !state.undone.has(e.id)) done.set(e.key, e.at);
   const list = [];
@@ -63,10 +64,11 @@ export function shoppingList(state, events, place) {
     const p = state.products.get(id);
     if (!p) continue;
     const out = isOut(it, p), low = p.amount !== "count" && it.level === "low";
-    if (!out && !low) continue;
+    const est = estimate(it, p, now), probably = est && (est.level === "low" || est.level === "out");
+    if (!out && !low && !probably) continue;
     const key = `p:${id}`;
     if (done.has(key) && done.get(key) >= it.updatedAt) continue;
-    list.push({ key, name: p.name, why: out ? (p.always ? "ran out" : "out") : "low" });
+    list.push({ key, name: p.name, why: out ? (p.always ? "ran out" : "out") : low ? "low" : est.level === "out" ? "probably run out" : "probably low" });
   }
   for (const e of events) {
     if (e.type !== "shop.add" || state.undone.has(e.id)) continue;
@@ -74,7 +76,7 @@ export function shoppingList(state, events, place) {
     if (done.has(key)) continue;
     list.push({ key, name: e.name, why: e.from ? `for ${e.from}` : e.why || "added" });
   }
-  const order = { "ran out": 0, out: 1, low: 2 };
+  const order = { "ran out": 0, out: 1, "probably run out": 2, low: 3, "probably low": 4 };
   return list.sort((a, b) => (order[a.why] ?? 3) - (order[b.why] ?? 3) || a.name.localeCompare(b.name));
 }
 
@@ -88,3 +90,19 @@ export function checkInspire(raw, state) {
   return (raw?.ideas || []).filter(i => i.ingredient && !notVegetarian(`${i.ingredient} ${(i.meals || []).join(" ")}`).length && !have.has(String(i.ingredient).toLowerCase()))
     .slice(0, 2).map(i => ({ ingredient: String(i.ingredient).slice(0, 50), why: String(i.why || "").slice(0, 200), meals: (i.meals || []).slice(0, 2).map(m => String(m).slice(0, 80)) }));
 }
+
+// ---- the check before shopping (D80): everyday items and anything low, one tap each ----
+export function shopCheckRows(state, place, now = Date.now()) {
+  const rows = [];
+  for (const [id, it] of state.stock.get(place) || new Map()) {
+    const p = state.products.get(id);
+    if (!p || p.always || isOut(it, p)) continue;
+    const est = estimate(it, p, now);
+    if (p.everyday || it.level === "low") rows.push({ id, name: p.name, amount: p.amount, count: it.count, level: est ? est.level : it.level, estimated: !!est });
+  }
+  return rows.sort((a, b) => ["out", "low", "some", "full"].indexOf(a.level) - ["out", "low", "some", "full"].indexOf(b.level) || a.name.localeCompare(b.name));
+}
+
+// ---- "Used…" (D81): quick, for snacks and casual meals; nothing logged as a meal ----
+/** Splits checked changes into those applied straight away (sure) and those to confirm (guessed). */
+export const splitSure = rows => ({ sure: rows.filter(r => r.sure), unsure: rows.filter(r => !r.sure) });

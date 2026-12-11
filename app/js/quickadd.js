@@ -1,7 +1,7 @@
 // Quick add without AI (docs/14 step 1c): "2 aubergines, feta, a dozen eggs, 500g rice" → items.
 // Pure. Known products are matched by name; new ones are returned for the cook to place once.
 import { normalName, productId } from "./kitchen.js";
-import { foodFor } from "./foods.js";
+import { foodFor, isEveryday } from "./foods.js";
 
 const WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const CONTAINERS = "tins?|cans?|packs?|packets?|bags?|bottles?|jars?|boxes|box|tubs?|pots?|bunch(?:es)?|heads?|loa(?:f|ves)|punnets?|cartons?|blocks?|nets?|x";
@@ -72,7 +72,7 @@ export function parseQuick(text, products = new Map()) {
       const f = foodFor(name);   // the food list's defaults for something new
       const amount = n != null ? "count" : f?.unit ? "count" : "level";
       return { name: f ? f.name : name, n: amount === "count" ? n ?? 1 : null, level, product: productId(f ? f.name : name), known: false, amount,
-        location: location || f?.location || null, always: !!f?.always, unit: f?.unit || null, life: f?.life || null };
+        location: location || f?.location || null, always: !!f?.always, unit: f?.unit || null, life: f?.life || null, everyday: isEveryday(f ? f.name : name) };
     });
 }
 
@@ -105,6 +105,6 @@ export function checkTidy(raw, products) {
     return { name: known ? known.name : String(i.name).trim().slice(0, 60), n, unit: known ? known.unit || null : f?.unit || null, life: f?.life || null,
       level: amount === "level" ? (["full", "some", "low"].includes(i.level) ? i.level : "full") : null,
       product: known ? known.id : productId(i.name), known: !!known, amount, location: known ? known.location : (["fridge", "freezer", "cupboard", "side"].includes(i.location) ? i.location : null),
-      always: known ? !!known.always : !!i.always, tidied: true };
+      always: known ? !!known.always : !!i.always, everyday: known ? !!known.everyday : isEveryday(i.name), tidied: true };
   });
 }

@@ -215,7 +215,7 @@ async function main() {
       const amount = it.known ? state.products.get(it.product).amount : c.amount || it.amount;
       const level = c.level || it.level || null;
       if (!it.known) list.push(K.newProduct({ name: it.name, location: c.location || it.location || guessLocation(it.name), amount, pack: 1, unit: it.unit,
-        freshDays: it.life || null, always: c.always ?? it.always }));
+        freshDays: it.life || null, always: c.always ?? it.always, everyday: c.everyday ?? it.everyday }));
       if (amount === "count") list.push(K.addStock(place, it.product, it.n || 1));
       else if (it.known && level) list.push(K.setLevel(place, it.product, level));        // "half a bag of spinach" says how much is there now
       else { list.push(K.addStock(place, it.product)); if (level && level !== "full") list.push(K.setLevel(place, it.product, level)); }
@@ -273,6 +273,7 @@ async function main() {
   async function reviewChanged() { await savePending(); render(); }
 
   // ---- Make me a meal (docs/16) ----
+  const withPantry = o => ({ ...o, spices: C.cookPrefs(events).spices });   // the herbs-and-spices setting (D77)
   const saveSession = () => store.setMeta("cookSession", session);
   const saveOpts = () => store.setMeta("cookOpts", cookOpts);
   /** One structured call with one retry: `check(data)` returns { ok, problems, value }; a failed check asks again once. */
@@ -304,17 +305,18 @@ async function main() {
     try {
       const cuisines = cuisinesFor();
       const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: cuisines[0] }) : null;
-      const req = C.ideasRequest({ stock, kit: state.kit, opts: cookOpts, cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves) });
+      const req = C.ideasRequest({ stock, kit: state.kit, opts: withPantry(cookOpts), cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves) });
       const r = await askChecked({ kind: "ideas", ...req, schema: C.IDEAS_SCHEMA, est: C.IDEAS_EST, maxTokens: 4000, effort: "low",
         check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts, map, allowBuy: C.allowsBuying(cookOpts, stock) }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
       session = { phase: null, opts: { ...cookOpts }, ideas: r.value, picked: 0, gbp: r.gbp, place };
     } catch (e) { session = { error: e instanceof AiUnavailable ? e.message : `Couldn't make ideas: ${e.message}` }; }
     await saveSession(); render();
   }
-  async function writeRecipe() {
+  async function writeRecipe(gone = []) {
     const idea = session?.ideas?.[session.picked ?? 0];
     if (!idea) return;
-    const opts = { ...session.opts, nights: session.opts.nights === "auto" ? "auto" : +session.opts.nights };
+    const opts = withPantry({ ...session.opts, nights: session.opts.nights === "auto" ? "auto" : +session.opts.nights });
+    if (gone.length) opts.text = `${opts.text ? opts.text + ". " : ""}Not in the kitchen any more: ${gone.join(", ")}. Leave them out or swap them for something that is there.`;
     const keep = { ...session };
     session = { ...keep, phase: "recipe", error: null }; render();
     try {
@@ -351,7 +353,37 @@ async function main() {
     const c = cooked; if (!c) return;
     const title = c.hand ? ($("#cookedtitle")?.value || "").trim() || "A meal" : c.title;
     sheet.close();
-    await commit(U.cookedEvents({ rows: c.rows, title, cuisine: c.cuisine, text: c.text, place }), { undoText: `Logged: ${title}` });
+    await commit(U.cookedEvents({ rows: c.rows, title, cuisine: c.cuisine, text: c.text, place, meal: !c.used }), { undoText: c.used ? "Kitchen updated" : `Logged: ${title}` });
+  }
+  // the Used bar (D81): sure changes go straight in (with Undo); only guesses ask
+  async function usedQuick(text) {
+    if (!text) return;
+    if (!aiReady()) { cooked = { phase: "review", hand: true, used: true, text, title: "", rows: U.handRows(state, place) }; sheetFor = { kind: "cooked" }; sheet.open(V.cookedSheet(cooked, { aiReady: false }), { closed: () => { sheetFor = null; cooked = null; } }); return; }
+    const input = $("#usedtext"); if (input) { input.value = ""; input.placeholder = "Working it out…"; }
+    try {
+      const stock = C.stockContext(state, place), req = U.cookedRequest(text, stock.lines);
+      const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: req.system, content: [{ type: "text", text: req.text }], schema: U.COOKED_SCHEMA,
+        maxTokens: 3000, effort: "low", estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 2500, maxOut: 3000 }), kind: "used", record: (type, data) => commit([[type, data]]) });
+      const { rows } = U.checkCooked(r.data, state, place), { sure, unsure } = U.splitSure(rows);
+      const words = sure.map(x => `${x.name} → ${x.to}`).join(", ");
+      if (sure.length) await commit(U.cookedEvents({ rows: sure, place, meal: false }), { undoText: `Used: ${words}` });
+      if (unsure.length) { cooked = { phase: "review", used: true, text, rows: unsure, applied: words, gbp: r.gbp }; sheetFor = { kind: "cooked" }; sheet.open(V.cookedSheet(cooked, { aiReady: true }), { closed: () => { sheetFor = null; cooked = null; } }); }
+      if (!sure.length && !unsure.length) toast.show("Nothing in the kitchen matched that.");
+    } catch (e) { toast.show(e instanceof AiUnavailable ? e.message : `Couldn't work it out: ${e.message}`); if (input) input.value = text; }
+    if (input) input.placeholder = "Used something? e.g. toast and 2 eggs";
+  }
+  // the check before shopping (D80)
+  let shopRows = null;
+  function openShopCheck() { toast.hide(); shopRows = U.shopCheckRows(state, place); sheetFor = { kind: "shopcheck" }; sheet.open(V.shopCheckSheet(shopRows), { closed: () => { sheetFor = null; shopRows = null; } }); }
+  // the check before cooking (D80)
+  let cookCheck = null;
+  function openCookCheck() {
+    const idea = session?.ideas?.[session.picked ?? 0]; if (!idea) return;
+    const items = (idea.uses || []).map(id => { const p = state.products.get(id); const row = K.kitchenView(state, place).byLocation; const r = Object.values(row).flat().find(x => x.id === id);
+      return p && r ? { id, name: p.name, estimated: r.estimated || null, gone: false } : null; }).filter(Boolean);
+    if (!items.length) return writeRecipe();
+    cookCheck = { items }; sheetFor = { kind: "cookcheck" };
+    sheet.open(V.cookCheckSheet(cookCheck), { closed: () => { sheetFor = null; cookCheck = null; } });
   }
   function openFridgeCheck() {
     toast.hide(); sheetFor = { kind: "fridge" };
@@ -391,7 +423,7 @@ async function main() {
     if (!plan?.coach) return;
     planWriting = true; render();
     try {
-      const opts = { ...DEFAULT_OPTS, people: cookOpts.people, nights: cookOpts.nights === "auto" ? "auto" : +cookOpts.nights, text: plan.text };
+      const opts = withPantry({ ...DEFAULT_OPTS, people: cookOpts.people, nights: cookOpts.nights === "auto" ? "auto" : +cookOpts.nights, text: plan.text });
       const idea = L.planIdea(plan.coach, plan.text, plan.focus), friend = nbook().moves;
       const req = C.recipeRequest({ idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: L.mapLines(map), met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)) });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
@@ -433,7 +465,7 @@ async function main() {
     cmp.phase = "running"; cmp.error = null; await saveCmp(); render();
     try {
       for (const r of cmp.rounds) {
-        const opts = { ...r.opts };
+        const opts = withPantry({ ...r.opts });
         if (!r.idea) {
           const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: r.cuisine }) : null;
           const req = C.ideasRequest({ stock: C.stockContext(state, place), kit: state.kit, opts, cuisines: [r.cuisine], recent: recentTitles(cmp.rounds.map(x => x.idea?.title).filter(Boolean)), teach });
@@ -650,6 +682,7 @@ async function main() {
     // easy upkeep
     if (d.action === "noteadd") return openNote();
     if (d.action === "planwrite") return writeUpPlan();
+    if (d.spices !== undefined && route() === "settings") return commit([["pantry.spices", { on: !C.cookPrefs(events).spices }]], { undoText: "Herbs and spices setting changed" });
     if (d.coachmodel) return commit([["coach.model", { model: d.coachmodel }]], { undoText: "Coaching model changed" });
     if (note?.phase === "review" && b.closest(".sheet")) {
       if (d.notekeep) { const m = note.moves[+d.notekeep]; m.keep = !m.keep; return paintNote(); }
@@ -657,7 +690,7 @@ async function main() {
     }
     if (d.action === "icooked") return openCooked();
     if (d.action === "cookedhand") { cooked = { phase: "review", hand: true, text: $("#cookedtext")?.value || "", title: "", rows: U.handRows(state, place) }; return paintCooked(); }
-    if (cooked?.phase === "review" && b.closest(".sheet")) {
+    if (cooked?.phase === "review" && b.closest(".sheet") && !cookCheck) {
       const row = id => cooked.rows.find(r => r.id === id);
       if (d.cr) { const [id, n] = d.cr.split(":"); const r = row(id); r.to = Math.max(0, r.to + +n); r.keep = true; return paintCooked(); }
       if (d.crlvl) { const [id, l] = d.crlvl.split(":"); const r = row(id); r.to = l; r.keep = true; return paintCooked(); }
@@ -665,6 +698,12 @@ async function main() {
       if (d.action === "cookedsave") return saveCooked();
     }
     if (d.action === "fridgecheck") return openFridgeCheck();
+    if (d.action === "shopcheck") return openShopCheck();
+    if (d.sc && shopRows) {
+      const [id, l] = d.sc.split(":"), p = state.products.get(id), row = shopRows.find(r => r.id === id), it = state.stock.get(place)?.get(id);
+      const ev = p.amount === "count" ? K.setCount(place, id, l === "out" ? 0 : Math.max(1, it?.count || 1)) : K.setLevel(place, id, l);
+      row.done = l; await commit([ev]); if (sheetFor?.kind === "shopcheck") sheet.update(V.shopCheckSheet(shopRows)); return;
+    }
     if (d.fc) {
       const [id, what] = d.fc.split(":"), p = state.products.get(id), name = p?.name || "Item";
       const ev = what === "still" ? ["stock.checked", { place, product: id }] : what === "now" ? ["stock.flag", { place, product: id, useNow: true }]
@@ -715,13 +754,22 @@ async function main() {
     if (d.idea) { session.picked = +d.idea; await saveSession(); return render(); }
     if (d.action === "makemeal") return makeMeal(false);
     if (d.action === "moreideas") return makeMeal(true);
-    if (d.action === "writerecipe") return writeRecipe();
+    if (d.action === "writerecipe") return openCookCheck();
+    if (cookCheck && b.closest(".sheet")) {
+      if (d.cc) { const it = cookCheck.items.find(x => x.id === d.cc); it.gone = !it.gone; return sheet.update(V.cookCheckSheet(cookCheck)); }
+      if (d.action === "cookchecked") {
+        const gone = cookCheck.items.filter(i => i.gone); sheet.close();
+        if (gone.length) await commit(gone.map(g => state.products.get(g.id).amount === "count" ? K.setCount(place, g.id, 0) : K.setLevel(place, g.id, "out")), { undoText: `Marked ${gone.length} as gone` });
+        return writeRecipe(gone.map(g => g.name));
+      }
+    }
     if (d.model) return commit([["cook.model", { model: d.model }]], { undoText: "Recipe model changed" });
     if (d.cuisine) { const cur = new Set(C.cookPrefs(events).cuisines); cur.has(d.cuisine) ? cur.delete(d.cuisine) : cur.add(d.cuisine); if (!cur.size) return; return commit([["cuisines.set", { items: [...cur] }]], { undoText: "Cuisines changed" }); }
     // quick add
     if (d.qaLoc) { const [pid, loc] = d.qaLoc.split(":"); qaChoices.set(pid, { ...qaChoices.get(pid), location: loc }); paintQa(); return; }
     if (d.qaAmount) { const [pid, am] = d.qaAmount.split(":"); qaChoices.set(pid, { ...qaChoices.get(pid), amount: am }); paintQa(); return; }
     if (d.qaLevel) { const [pid, l] = d.qaLevel.split(":"); qaChoices.set(pid, { ...qaChoices.get(pid), level: l }); paintQa(); return; }
+    if (d.qaEveryday) { const it = qaItems().find(x => x.product === d.qaEveryday); const cur = qaChoices.get(d.qaEveryday) || {}; qaChoices.set(d.qaEveryday, { ...cur, everyday: !(cur.everyday ?? it?.everyday) }); paintQa(); return; }
     if (d.qaAlways) { const it = qaItems().find(x => x.product === d.qaAlways); const cur = qaChoices.get(d.qaAlways) || {}; qaChoices.set(d.qaAlways, { ...cur, always: !(cur.always ?? it?.always) }); paintQa(); return; }
     if (d.sug) { const q = $("#qa"); const parts = q.value.split(","); parts[parts.length - 1] = (parts.length > 1 ? " " : "") + d.sug; q.value = parts.join(",") + ", "; q.focus(); paintQa(); scheduleTidy(); return; }
     if (d.action === "qasave") return saveQuickAdd();
@@ -760,6 +808,7 @@ async function main() {
       apiKey = k; await store.setSecret("anthropicKey", k); toast.show("API key saved on this device"); return render();
     }
     if (f.id === "cookedform") return workOutCooked();
+    if (f.id === "usedform") return usedQuick(($("#usedtext")?.value || "").trim());
     if (f.id === "noteform") return readNote();
     if (f.id === "planform") return coachPlan();
     if (f.id === "shopform") { const n = $("#shopadd").value.trim(); if (n) await commit([["shop.add", { name: n }]], { undoText: `${n} added` }); return; }
@@ -768,7 +817,7 @@ async function main() {
     if (f.id === "editform") {
       const fd = new FormData(f), pid = f.dataset.pid;
       const changes = { name: String(fd.get("name")).trim() || pname(pid), amount: fd.get("amount"), pack: fd.get("pack") ? +fd.get("pack") : null, unit: String(fd.get("unit") || "").trim().toLowerCase() || null,
-        freshDays: fd.get("freshDays") ? +fd.get("freshDays") : null, always: !!fd.get("always"), veg: fd.get("vegcheck") ? "check" : "yes" };
+        freshDays: fd.get("freshDays") ? +fd.get("freshDays") : null, always: !!fd.get("always"), everyday: !!fd.get("everyday"), veg: fd.get("vegcheck") ? "check" : "yes" };
       await commit([K.editProduct(pid, changes)], { undoText: `Saved ${changes.name}` });
     }
   });

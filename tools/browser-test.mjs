@@ -52,6 +52,7 @@ async function until(expr, ms = 8000) {
   throw new Error(`timed out waiting for: ${expr}\n     on screen: ${seen}`);
 }
 const click = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error("not found: ${sel.replace(/"/g, "'")}"); el.click(); return true; })()`);
+const passCookCheck = async () => { await sleep(400); await evaluate("(() => { const b = document.querySelector('.sheet.open [data-action=cookchecked]'); if (b) b.click(); return true; })()"); };
 const size = (w, h, mobile) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile });
 async function shot(name) { if (!SHOTS) return; const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(SHOTS, name + ".png"), Buffer.from(r.result.data, "base64")); }
 
@@ -261,6 +262,9 @@ try {
   await check("the full recipe: a meat ingredient is caught, retried once with the reason, then shown", async () => {
     api.queue = [msg(recipe(true)), msg(recipe(false))]; api.bodies = [];
     await click("[data-idea='0']"); await click("[data-action=writerecipe]");
+    await until("document.querySelector('.sheet.open') && document.querySelector('.sheet').innerText.includes('Still got these?')");
+    await sleep(200); await shot("31-phone-cook-check");
+    await click("[data-action=cookchecked]");
     await until("location.hash === '#/recipe' && document.querySelector('ol.steps')", 10000);
     if (api.bodies.length !== 2 || !/Not vegetarian: bacon/.test(JSON.parse(api.bodies[1]).messages[0].content[0].text)) throw new Error("no retry with the reason");
     const t = await evaluate("document.querySelector('main').innerText");
@@ -272,7 +276,7 @@ try {
   await check("a recipe that fails twice is shown as an honest error, not used", async () => {
     api.queue = [msg(recipe(true)), msg(recipe(true))];
     await evaluate("location.hash = '#/cook'; true"); await until("document.querySelector('[data-action=writerecipe]')");
-    await click("[data-action=writerecipe]");
+    await click("[data-action=writerecipe]"); await passCookCheck();
     await until("document.querySelector('.banner.bad')?.innerText.includes('Not vegetarian')", 10000);
   });
 
@@ -415,6 +419,25 @@ try {
     await click(".sheet [data-close]");
     await until("!document.querySelector('[data-action=fridgecheck]') && document.querySelector('.cols4 .item[data-pid=p-spinach] .usenow')");
     await evaluate("Date.now = window.__realNow; true");
+  });
+  await check("the Used bar: sure changes go straight in with Undo; only the guessed one asks; nothing is logged as a meal", async () => {
+    await openKitchen();
+    const meals = await evaluate("document.querySelectorAll('.meal').length");
+    api.queue = [msg({ title: "Breakfast", cuisine: null, changes: [{ product_id: "p-spicy-bean-burger", count: 7, level: null, sure: true }, { product_id: "p-feta", count: null, level: "some", sure: false }] })];
+    await evaluate("document.querySelector('#usedtext').value = 'an egg on toast with some feta'; document.querySelector('#usedform').requestSubmit(); true");
+    await until("parseInt(document.querySelector('.item[data-pid=p-spicy-bean-burger] .count')?.textContent) === 7 && document.querySelector('#toast.show')?.innerText.includes('Used: Spicy bean burgers')");
+    await until("document.querySelector('.sheet.open') && document.querySelector('.sheet').innerText.includes('Not sure about these')");
+    await sleep(200); await shot("32-phone-used");
+    await click("[data-action=cookedsave]");
+    await until("document.querySelector('.cols4 .item[data-pid=p-feta] .lvl[aria-label=some]')");
+  });
+  await check("before shopping: a quick check of the everyday things and anything low", async () => {
+    await click("[data-action=shopcheck]"); await until("document.querySelector('.sheet.open') && document.querySelector('.sheet').innerText.includes('Before you shop')");
+    await click("[data-sc='p-rice:some']");
+    await until("document.querySelector(\"[data-sc='p-rice:some'].on\")");
+    await click(".sheet [data-close]");
+    await until("document.querySelector('.cols4 .item[data-pid=p-rice] .lvl[aria-label=some]')");
+    await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('[data-spices].on')");
   });
   await check("shopping list: out items appear by themselves, add by hand, tick off; Inspire me adds something new", async () => {
     await openKitchen();

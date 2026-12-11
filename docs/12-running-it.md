@@ -54,6 +54,8 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 
 - **Quick add** takes details: "2 tins chickpeas, half a bag of spinach, frozen peas". Suggestions appear as you type (your own items first). A moment after you stop, AI tidies the line (spelling, matching what you have, amounts, places). Tick **Always have** on basics right there.
 
+- **You don't need to log everything.** Use the **Used…** bar at the top of the Kitchen when you feel like it ("toast and 2 eggs"): sure changes go straight in (Undo if wrong), guesses ask. **Everyday** items (bread, milk, eggs…) estimate themselves. Before a recipe is written you're asked **Still got these?**, and **About to shop?** on the shopping list checks the everyday things. Herbs and spices are assumed (Settings › Cooking).
+
 ### Receipts (Stage 2)
 - *＋ Add* › **Scan a receipt**: take a photo (or choose one). On the Mac you can also drop a photo onto the window.
 - Lay the receipt flat, in good light, the whole length in the photo (long receipts are fine).

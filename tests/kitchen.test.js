@@ -147,3 +147,31 @@ test("switching an item between level and count doesn't make it look out (the co
   const out = [ev(K.newProduct({ name: "Kiwis" })), ev(K.addStock("home", kiwi)), ev(K.setLevel("home", kiwi, "out")), ev(K.editProduct(kiwi, { amount: "count" }))];
   assert.ok(K.isOut(K.reduce(out).stock.get("home").get(kiwi), K.reduce(out).products.get(kiwi)), "something already out stays out");
 });
+
+test("use-by: days left for short-life items, and a going-off list", () => {
+  const T = Date.parse("2026-12-01T09:00:00Z");
+  const mk = (type, data, at) => ({ ...data, id: `u${at}-${type}`, type, at: new Date(at).toISOString(), device: "t" });
+  const events = [mk(...K.newProduct({ name: "Spinach", location: "fridge" }), T), mk(...K.addStock("home", "p-spinach"), T + 1),
+    mk(...K.newProduct({ name: "Chickpeas", location: "cupboard" }), T + 2), mk(...K.addStock("home", "p-chickpea"), T + 3)];
+  const v = K.kitchenView(K.reduce(events), "home", T + 2 * 864e5);
+  assert.equal(v.byLocation.fridge[0].daysLeft, 3);
+  assert.equal(v.byLocation.cupboard[0].daysLeft, null);
+  assert.deepEqual(K.kitchenView(K.reduce(events), "home", T + 4 * 864e5).goingOff.map(r => r.name), ["Spinach"]);
+});
+
+test("everyday items: the level is estimated from how fast they go; a level set by hand restarts it", () => {
+  const day = 864e5, T = Date.parse("2026-12-01T08:00:00Z");
+  const mk = (type, data, at) => ({ ...data, id: `d${at}-${type}`, type, at: new Date(at).toISOString(), device: "t" });
+  const base = [mk(...K.newProduct({ name: "Milk", location: "fridge", everyday: true }), T), mk(...K.addStock("home", "p-milk"), T),
+    mk(...K.addStock("home", "p-milk"), T + 4 * day)];   // bought every 4 days
+  const row = (events, at) => K.kitchenView(K.reduce(events), "home", at).byLocation.fridge[0];
+  assert.equal(K.typicalDays(K.reduce(base).stock.get("home").get("p-milk"), { everyday: true }), 4);
+  assert.equal(row(base, T + 4 * day + 0.5 * day).estimated, "full");
+  assert.equal(row(base, T + 4 * day + 2 * day).estimated, "some");
+  assert.equal(row(base, T + 4 * day + 3.2 * day).estimated, "low");
+  assert.equal(row(base, T + 4 * day + 3.9 * day).estimated, "out");
+  const set = [...base, mk(...K.setLevel("home", "p-milk", "full"), T + 7 * day)];
+  assert.equal(row(set, T + 7.5 * day).estimated, "full", "a level set by hand restarts the estimate");
+  const plain = [mk(...K.newProduct({ name: "Rice" }), T), mk(...K.addStock("home", "p-rice"), T)];
+  assert.equal(K.kitchenView(K.reduce(plain), "home", T + 99 * day).byLocation.cupboard[0].estimated, undefined, "only everyday items are estimated");
+});

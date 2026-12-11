@@ -66,3 +66,15 @@ test("inspire me: suggestions that aren't vegetarian, or that the cook already h
     { ingredient: "Black garlic", why: "Sweet, deep umami.", meals: ["Black garlic mushroom pasta", "Eggs with black garlic butter"] }] }, state);
   assert.deepEqual(ok.map(i => i.ingredient), ["Black garlic"]);
 });
+
+test("everyday items that are probably low join the shopping list and the check before shopping", () => {
+  const day = 864e5, T = Date.parse("2026-12-01T08:00:00Z");
+  const mk = (type, data, at) => ({ ...data, id: `s${at}-${type}`, type, at: new Date(at).toISOString(), device: "t" });
+  const events = [mk(...K.newProduct({ name: "Bread", location: "side", everyday: true }), T), mk(...K.addStock("home", "p-bread"), T),
+    mk(...K.newProduct({ name: "Rice" }), T + 1), mk(...K.addStock("home", "p-rice"), T + 1)];
+  const s = K.reduce(events);
+  assert.deepEqual(U.shoppingList(s, events, "home", T + day).map(i => i.name), []);
+  assert.deepEqual(U.shoppingList(s, events, "home", T + 4.8 * day).map(i => [i.name, i.why]), [["Bread", "probably run out"]]);
+  assert.deepEqual(U.shopCheckRows(s, "home", T + 3.5 * day).map(r => [r.name, r.level, r.estimated]), [["Bread", "low", true]]);
+  assert.deepEqual(U.splitSure([{ sure: true, id: 1 }, { sure: false, id: 2 }]).unsure.map(r => r.id), [2]);
+});

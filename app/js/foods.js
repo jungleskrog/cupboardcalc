@@ -210,3 +210,22 @@ export function countWords(n, unit) {
   const one = { loaves: "loaf", squashes: "squash", tomatoes: "tomato", "sweet potatoes": "sweet potato", bunches: "bunch", gyoza: "gyoza" }[unit];
   return `1 ${one || unit.replace(/s$/, "")}`;
 }
+
+// Common dried herbs and spices: with the "plenty of herbs and spices" setting on (the default), recipes may use these
+// without them being in stock (D77). Fresh herbs are not on this list: they go off, so they're tracked.
+export const SPICES = ["salt", "black pepper", "peppercorns", "dried oregano", "dried mixed herbs", "dried thyme", "dried rosemary", "dried basil", "dried parsley", "dried mint",
+  "dried dill", "dried sage", "bay leaves", "ground cumin", "cumin seeds", "ground coriander", "coriander seeds", "smoked paprika", "paprika", "sweet paprika", "chilli flakes",
+  "chilli powder", "cayenne pepper", "turmeric", "garam masala", "curry powder", "cinnamon", "ground ginger", "nutmeg", "cardamom", "cloves", "allspice", "star anise",
+  "fennel seeds", "mustard seeds", "fenugreek", "nigella seeds", "chinese five spice", "five spice", "za'atar", "sumac", "ras el hanout", "dried chillies", "garlic granules",
+  "onion powder", "mixed spice", "caraway seeds", "celery salt"];
+const SPICE_SET = new Set(SPICES.map(normalName));
+/** Is this a common dried herb or spice? ("2 tsp ground cumin" → yes; "fresh coriander" → no). */
+export function isSpice(name) {
+  const n = normalName(String(name || "").replace(/^\s*[\d½¼¾.]+\s*(tsp|tbsp|teaspoons?|tablespoons?|pinch(es)?|g)\b\s*(of\s+)?/i, ""));
+  if (/\bfresh\b/.test(n)) return false;
+  return SPICE_SET.has(n) || [...SPICE_SET].some(s => n === `ground ${s}` || n === `dried ${s}` || n.endsWith(` ${s}`) && s.split(" ").length > 1);
+}
+
+// Foods most people get through steadily without thinking: new ones are marked everyday (their level is estimated, D79).
+const EVERYDAY = new Set(["bread", "sourdough", "milk", "oat milk", "butter", "egg", "greek yoghurt", "natural yoghurt", "cheddar", "banana", "apple", "orange", "oat"].map(normalName));
+export const isEveryday = name => EVERYDAY.has(normalName(name));

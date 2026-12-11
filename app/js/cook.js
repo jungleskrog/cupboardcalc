@@ -10,13 +10,14 @@ const SHARES = ["all", "most", "half", "a little"];
 
 /** Cook settings from the (synced) log. */
 export function cookPrefs(events) {
-  let cuisines = [...CUISINES], model = DEFAULT_MODEL, coachModel = DEFAULT_MODEL;
+  let cuisines = [...CUISINES], model = DEFAULT_MODEL, coachModel = DEFAULT_MODEL, spices = true;
   for (const e of events) {
     if (e.type === "cuisines.set" && Array.isArray(e.items) && e.items.length) cuisines = e.items.map(String);
     if (e.type === "cook.model" && MODELS.some(m => m[0] === e.model)) model = e.model;
     if (e.type === "coach.model" && MODELS.some(m => m[0] === e.model)) coachModel = e.model;
+    if (e.type === "pantry.spices") spices = !!e.on;
   }
-  return { cuisines, model, coachModel };
+  return { cuisines, model, coachModel, spices };
 }
 
 /** Cuisines in rotation order: never cooked first (in list order), then least recently cooked. */
@@ -35,7 +36,7 @@ export function stockContext(state, place, now = Date.now()) {
   const v = kitchenView(state, place, now);
   const lines = [];
   for (const [loc, rows] of Object.entries(v.byLocation)) for (const r of rows)
-    lines.push(`${r.id} | ${r.name} | ${r.amount === "count" ? `${r.count} (counted)` : r.level} | ${LOCATION_NAMES[loc].toLowerCase()}${r.fresh ? " | USE SOON" : ""}${r.veg === "check" ? " | check vegetarian" : ""}`);
+    lines.push(`${r.id} | ${r.name} | ${r.amount === "count" ? `${r.count} (counted)` : r.level} | ${LOCATION_NAMES[loc].toLowerCase()}${r.fresh ? " | USE SOON" : ""}${r.estimated ? " | level estimated" : ""}${r.veg === "check" ? " | check vegetarian" : ""}`);
   const always = v.always.map(r => `${r.id} | ${r.name}`);
   return { lines, always, useSoon: Object.values(v.byLocation).flat().filter(r => r.fresh).map(r => r.name), count: lines.length };
 }
@@ -66,7 +67,7 @@ lesson_id: the one idea from the cooking map the meal teaches, chosen from "Read
   const text = `Kitchen stock (id | name | amount | where | notes):
 ${stock.lines.join("\n") || "(nothing listed)"}
 
-Always there (assume available): ${stock.always.map(l => l.split(" | ")[1]).join(", ") || "salt, pepper, oil"}
+Always there (assume available): ${stock.always.map(l => l.split(" | ")[1]).join(", ") || "salt, pepper, oil"}${opts.spices ? "; also any common dried herb or spice (the cook has plenty)" : ""}
 Kit: ${kitNames(kit).join(", ")}. Nothing else (no blender unless listed).
 People: ${opts.people}. Nights: ${opts.nights === "auto" ? "your choice, 1 to 3, depending on what keeps well and how much stock there is" : opts.nights}.
 ${ask.length ? `Wishes: ${ask.join("; ")}.` : ""}
@@ -103,7 +104,8 @@ Quantities for ${opts.people} ${opts.people === 1 ? "person" : "people"} × ${op
   const text = `The idea: ${idea.title} (${idea.cuisine}). ${idea.one_line}${idea.to_buy?.length ? ` To buy: ${idea.to_buy.join(", ")}.` : ""}
 Kitchen stock (id | name | amount | where | notes):
 ${stock.lines.join("\n")}
-Always there (assume available; quote their ids): ${stock.always.join("; ")}
+Always there (assume available; quote their ids): ${stock.always.join("; ")}${opts.spices ? `
+Also assume any common dried herb or spice is available (the cook has plenty): use it freely with product_id "" and to_buy false. Fresh herbs only if they're in the stock list.` : ""}
 Kit: ${kitNames(kit).join(", ")}. Nothing else.
 ${opts.text ? `The cook said: "${opts.text}"` : ""}${friend.length ? `
 A friend who cooks by intuition taught the cook these moves. Use them where they genuinely fit; on a step that follows one, set friend to its number, otherwise -1:

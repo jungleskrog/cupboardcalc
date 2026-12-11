@@ -175,3 +175,15 @@ test("to buy only when the kitchen is low (or rich); never on cheap", () => {
   const { ideas, problems } = checkIdeas({ ideas: [{ title: "Needs sumac", cuisine: "Levantine", minutes: 20, nights: 1, one_line: "x", uses: [], to_buy: ["Sumac"], lesson_id: "", lesson: "x" }] }, { state, place: "home", opts: { cheap: "normal" }, allowBuy: false });
   assert.equal(ideas.length, 0); assert.match(problems[0], /kitchen has plenty/);
 });
+
+import { isSpice } from "../app/js/foods.js";
+test("herbs and spices: common dried ones are assumed when the setting is on; fresh herbs never are", () => {
+  assert.equal(isSpice("Ground cumin"), true); assert.equal(isSpice("2 tsp smoked paprika"), true); assert.equal(isSpice("Garam masala"), true);
+  assert.equal(isSpice("Fresh coriander"), false); assert.equal(isSpice("Coriander"), false); assert.equal(isSpice("Feta"), false);
+  assert.equal(C.cookPrefs([]).spices, true, "on by default");
+  assert.equal(C.cookPrefs([{ type: "pantry.spices", on: false }]).spices, false);
+  const { state } = kitchen();
+  const r = goodRecipe(); r.ingredients.push({ product_id: null, name: "Smoked paprika", amount: "1 tsp", use: { count: null, share: null }, to_buy: false });
+  assert.deepEqual(checkRecipe(r, { state, place: "home", opts: { ...opts, spices: true }, kit: K.DEFAULT_KIT }).problems, []);
+  assert.ok(checkRecipe(r, { state, place: "home", opts: { ...opts, spices: false }, kit: K.DEFAULT_KIT }).problems.some(p => /Smoked paprika/.test(p)));
+});

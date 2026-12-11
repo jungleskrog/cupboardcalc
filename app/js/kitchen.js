@@ -42,7 +42,7 @@ export function usualLife(product) {
   for (const [re, d] of LIFE) if (re.test(n)) return d;
   return product.location === "fridge" ? 10 : product.location === "side" ? 10 : null;
 }
-const EDITABLE = ["name", "location", "amount", "pack", "freshDays", "always", "veg", "unit"];
+const EDITABLE = ["name", "location", "amount", "pack", "freshDays", "always", "veg", "unit", "everyday"];
 
 // ---- names and ids ----
 const KEEP_S = new Set(["molasses", "hummus", "houmous", "couscous", "asparagus", "swiss", "grass", "cress"]);
@@ -64,14 +64,14 @@ export const productId = name => "p-" + normalName(name).replace(/[^a-z0-9]+/g, 
 export const placeId = name => "pl-" + normalName(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // ---- building events (returned as [type, data] for makeEvent) ----
-export function newProduct({ name, location = "cupboard", amount = "level", pack = null, freshDays = null, always = false, veg = "yes", unit = null }) {
+export function newProduct({ name, location = "cupboard", amount = "level", pack = null, freshDays = null, always = false, veg = "yes", unit = null, everyday = false }) {
   const clean = String(name || "").trim().replace(/\s+/g, " ");
   if (!clean) throw new Error("A product needs a name.");
   if (!LOCATION_NAMES[location]) throw new Error(`Unknown location: ${location}`);
   if (!["level", "count"].includes(amount)) throw new Error(`Unknown amount type: ${amount}`);
   return ["product.add", { product: { id: productId(clean), name: clean[0].toUpperCase() + clean.slice(1), location, amount,
     pack: amount === "count" ? Math.max(1, +pack || 1) : null, freshDays: freshDays ? +freshDays : null, always: !!always, veg,
-    unit: amount === "count" && unit ? String(unit).trim().toLowerCase().slice(0, 20) : null } }];
+    unit: amount === "count" && unit ? String(unit).trim().toLowerCase().slice(0, 20) : null, everyday: !!everyday } }];
 }
 export const addStock = (place, product, n = null) => ["stock.add", n ? { place, product, n: +n } : { place, product }];
 export const setLevel = (place, product, level) => {
@@ -105,7 +105,7 @@ export function reduce(events) {
   const itemOf = (place, product, at) => {
     if (!s.stock.has(place)) s.stock.set(place, new Map());
     const m = s.stock.get(place);
-    if (!m.has(product)) m.set(product, { product, place, count: 0, level: "out", location: null, addedAt: null, updatedAt: at });
+    if (!m.has(product)) m.set(product, { product, place, count: 0, level: "out", location: null, addedAt: null, updatedAt: at, restocks: [], setAt: null });
     return m.get(product);
   };
   for (const e of events) {
@@ -134,7 +134,7 @@ export function reduce(events) {
         const it = itemOf(e.place, e.product, e.at);
         if (p.amount === "count") it.count = Math.max(0, it.count) + (e.n || p.pack || 1);
         else it.level = "full";
-        it.addedAt = e.at; it.updatedAt = e.at; it.checkedAt = null; it.useNow = false;
+        it.addedAt = e.at; it.updatedAt = e.at; it.checkedAt = null; it.useNow = false; it.restocks.push(e.at); it.setAt = null;
         break;
       }
       case "stock.set": {
@@ -144,7 +144,7 @@ export function reduce(events) {
         if (e.count != null) it.count = Math.max(0, e.count);
         if (e.level) it.level = e.level;
         if (wasOut && !isOut(it, s.products.get(e.product))) { it.addedAt = e.at; it.checkedAt = null; it.useNow = false; }
-        it.updatedAt = e.at;
+        it.updatedAt = e.at; it.setAt = e.at;
         break;
       }
       case "stock.move": if (s.products.has(e.product) && LOCATION_NAMES[e.location]) { itemOf(e.place, e.product, e.at).location = e.location; } break;
@@ -176,6 +176,31 @@ export function freshness(item, product, now) {
 }
 const FRESH_ORDER = { now: 3, check: 2, soon: 1 };
 
+// ---- everyday items (D79): how much is left is estimated from how fast the cook gets through them ----
+const LEVEL_FRAC = { full: 1, some: 0.6, low: 0.25, out: 0 };
+/** Typical days between restocks (median of the gaps), else the usual life, else a week. */
+export function typicalDays(item, product) {
+  const r = (item.restocks || []).map(Date.parse).sort((a, b) => a - b);
+  const gaps = r.slice(1).map((t, i) => (t - r[i]) / 864e5).filter(g => g >= 0.5).sort((a, b) => a - b);
+  if (gaps.length) return Math.max(1, gaps[Math.floor(gaps.length / 2)]);
+  return usualLife(product) || 7;
+}
+/** The estimate for an everyday item: { level, frac } (frac of a full pack left), or null for other items. */
+export function estimate(item, product, now) {
+  if (!product?.everyday || !item.addedAt || isOut(item, product)) return null;
+  const since = Date.parse(item.setAt || item.addedAt);
+  const start = item.setAt ? (product.amount === "count" ? 1 : LEVEL_FRAC[item.level] ?? 1) : 1;
+  const frac = Math.max(0, start - (now - since) / 864e5 / typicalDays(item, product));
+  return { frac, level: frac >= 0.75 ? "full" : frac >= 0.4 ? "some" : frac > 0.1 ? "low" : "out" };
+}
+
+/** Whole days of an item's usual life left (negative once past it), or null if it keeps. */
+export function daysLeft(item, product, now) {
+  const life = usualLife(product);
+  if (!life || !item.addedAt) return null;
+  return Math.round(life - (now - Date.parse(item.addedAt)) / 864e5);
+}
+
 /** What the Kitchen screen shows for one place. */
 export function kitchenView(state, place, now = Date.now(), filter = "") {
   const f = normalName(filter);
@@ -186,7 +211,9 @@ export function kitchenView(state, place, now = Date.now(), filter = "") {
     if (!p) continue;
     if (f && !normalName(p.name).includes(f)) continue;
     const row = { id: p.id, name: p.name, amount: p.amount, unit: p.unit || null, count: it.count, level: it.level, location: it.location || p.location,
-      fresh: freshness(it, p, now), always: p.always, veg: p.veg, addedAt: it.addedAt };
+      fresh: freshness(it, p, now), always: p.always, veg: p.veg, addedAt: it.addedAt, daysLeft: daysLeft(it, p, now), life: usualLife(p), everyday: !!p.everyday };
+    const est = estimate(it, p, now);
+    if (est) { row.estimated = est.level; if (p.amount !== "count") row.level = est.level === "out" ? "low" : est.level; }
     if (isOut(it, p)) out.out.push(row);
     else if (p.always) out.always.push(row);
     else { out.byLocation[row.location].push(row); out.total++; }
@@ -194,6 +221,7 @@ export function kitchenView(state, place, now = Date.now(), filter = "") {
   const byName = (a, b) => a.name.localeCompare(b.name);
   for (const k of Object.keys(out.byLocation)) out.byLocation[k].sort((a, b) => ((FRESH_ORDER[b.fresh] || 0) - (FRESH_ORDER[a.fresh] || 0)) || byName(a, b));
   out.toCheck = Object.values(out.byLocation).flat().filter(r => r.fresh === "check");
+  out.goingOff = Object.values(out.byLocation).flat().filter(r => r.fresh === "now" || r.fresh === "soon").sort((a, b) => (a.fresh === "now" ? -1 : 0) - (b.fresh === "now" ? -1 : 0) || (a.daysLeft ?? 99) - (b.daysLeft ?? 99));
   out.out.sort(byName); out.always.sort(byName);
   return out;
 }
@@ -221,6 +249,7 @@ export function describe(e, state) {
     case "card.review": return `Review: ${e.right ? "got" : "missed"} a card`;
     case "plan.coached": return `Your plan "${e.title}" coached as sound`;
     case "coach.model": return "Changed the coaching model";
+    case "pantry.spices": return e.on ? "Herbs and spices: assumed" : "Herbs and spices: tracked";
     case "receipt.scan": return `Receipt${e.store ? ` from ${e.store}` : ""}${e.date ? `, ${e.date}` : ""}: ${e.added} item${e.added === 1 ? "" : "s"} added`;
     case "budget.set": return `AI budget set to £${e.capGbp}`;
     case "recipe.saved": return `Recipe: ${e.recipe?.title || "a recipe"}`;

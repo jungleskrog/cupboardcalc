@@ -1,7 +1,7 @@
 // HTML for the screens, from the approved mockups (docs/13). Pure string builders: the controller (main.js)
 // owns state and events.
 import { esc, ago, SPROUT } from "./ui.js";
-import { LOCATIONS, LOCATION_NAMES, LEVELS, KIT, STARTERS, kitchenView, describe } from "./kitchen.js";
+import { LOCATIONS, LOCATION_NAMES, LEVELS, KIT, STARTERS, kitchenView, describe, usualLife } from "./kitchen.js";
 import { guessLocation } from "./quickadd.js";
 import { APP_VERSION } from "./config.js";
 import { fmtGbp } from "./prices.js";
@@ -20,7 +20,10 @@ function row(r) {
   const acts = r.amount === "count"
     ? `<button data-act="minus">−1</button><button data-act="out" class="o">Out</button>`
     : `<button data-act="low">Low</button><button data-act="out" class="o">Out</button>`;
-  const note = r.fresh === "now" ? `<small class="usenow">Use now</small>` : r.fresh === "check" ? `<small class="soon">Still good?</small>` : r.fresh ? `<small class="soon">Use soon</small>` : r.veg === "check" ? `<small>check: vegetarian?</small>` : "";
+  const left = r.daysLeft != null && r.life <= 14 ? (r.daysLeft <= 0 ? "" : ` · ${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"} left`) : "";
+  const note = r.fresh === "now" ? `<small class="usenow">Use now</small>` : r.fresh === "check" ? `<small class="soon">Still good?</small>` : r.fresh ? `<small class="soon">Use soon${left}</small>`
+    : r.estimated ? `<small class="est">${r.amount === "count" && (r.estimated === "low" || r.estimated === "out") ? "probably low" : r.estimated === "out" ? "probably run out" : "everyday · estimated"}</small>`
+    : left ? `<small>${left.slice(3)}</small>` : r.veg === "check" ? `<small>check: vegetarian?</small>` : "";
   return `<div class="item" data-pid="${esc(r.id)}"><div class="it-main"><span class="nm">${esc(r.name)}${note}</span>${amountOf(r)}</div><div class="acts">${acts}</div></div>`;
 }
 
@@ -33,11 +36,11 @@ export function kitchenHeader({ places, place, mac }) {
       <div class="row tight">
         <input id="ksearch" class="search mac-only" placeholder="Search the kitchen…  ⌘K" autocomplete="off" value="">
         <label class="pillsel"><select id="place" aria-label="Kitchen">${opts}</select></label>
-        <button class="btn ghost small-btn mac-only" data-action="icooked">I cooked…</button>
         <button class="btn small-btn mac-only" data-action="quickadd">＋ Add</button>
       </div>
     </header>
-    <button class="btn ghost small-btn phone-only icooked" data-action="icooked">🍳 I cooked something…</button>
+    <form id="usedform" class="usedbar"><input id="usedtext" autocomplete="off" placeholder="Used something? e.g. toast and 2 eggs" maxlength="200"><button class="btn small-btn">Done</button></form>
+    <button class="linkbtn cookedlink" data-action="icooked">Cooked a whole meal without CupboardCalc? Log it</button>
     <div id="budgetnote"></div>
     <div id="klist"></div>
     <button class="fab phone-only" data-action="quickadd">＋ Add</button>`;
@@ -51,6 +54,7 @@ export function kitchenList(state, place, { filter = "", now = Date.now(), shop 
       <div class="chips">${v.toCheck.slice(0, 6).map(r => `<span class="chip">${esc(r.name)}</span>`).join("")}</div></button>` : "";
   const shopping = filter ? "" : `<section class="locsec wide shop"><h2 class="s">Shopping list <em>${shop.length}</em></h2>
     <div class="loc">${shop.map(i => `<div class="item shopitem"><div class="it-main"><label class="check"><input type="checkbox" data-shopdone="${esc(i.key)}"> ${esc(i.name)}</label><small class="quiet">${esc(i.why)}</small></div></div>`).join("")}
+      <div class="pad"><button class="linkbtn" data-action="shopcheck">About to shop? Quick check of the everyday things</button></div>
       <form id="shopform" class="addrow pad"><input id="shopadd" placeholder="Add to the list" maxlength="60"><button class="btn small-btn">Add</button></form></div>
     <div class="inspire">${inspiring ? `<p class="small quiet">Thinking of something new to try…</p>` : inspire?.length ? inspire.map(i => `<div class="card insp"><b>${esc(i.ingredient)}</b> <span class="small">${esc(i.why)}</span>
         <div class="small quiet">Opens up: ${esc(i.meals.join(" · "))}</div><button class="linkbtn" data-inspireadd="${esc(i.ingredient)}">Add to the list</button></div>`).join("")
@@ -75,7 +79,8 @@ export function kitchenList(state, place, { filter = "", now = Date.now(), shop 
     <div class="loc">${v.out.map(r => `<div class="item" data-pid="${esc(r.id)}"><div class="it-main"><span class="nm">${esc(r.name)}<small>${esc(LOCATION_NAMES[r.location])}</small></span><span class="small quiet">out</span></div></div>`).join("")}</div></details>` : "";
   const nothing = !firstRun && !v.total && !v.always.length && !v.out.length && !filter
     ? `<section class="card"><p class="quiet">Nothing in this kitchen yet. Tap <b>＋ Add</b> and type what you've got, like "2 aubergines, feta, a dozen eggs".</p></section>` : "";
-  return `${setup}${check}${nothing}<div class="cols4">${cols}</div>${always}${out}${shopping}`;
+  const going = v.goingOff?.length && !filter ? `<div class="goingoff"><b>Going off soon:</b> ${v.goingOff.slice(0, 6).map(r => `<button class="chip" data-pid="${esc(r.id)}">${esc(r.name)}${r.fresh === "now" ? " (now)" : r.daysLeft > 0 ? ` (${r.daysLeft}d)` : ""}</button>`).join("")}</div>` : "";
+  return `${setup}${check}${going}${nothing}<div class="cols4">${cols}</div>${always}${out}${shopping}`;
 }
 
 /** The item sheet: amount, where it lives, and its details. */
@@ -111,6 +116,7 @@ export function itemSheet(state, place, pid, { card = null, cardBusy = false, ai
           <label class="field">USUALLY LASTS (DAYS)<input name="freshDays" type="number" min="1" max="999" value="${esc(p.freshDays ?? "")}" placeholder="keeps"></label>
         </div>
         <label class="check"><input type="checkbox" name="always"${p.always ? " checked" : ""}> Always there (assume it's in until it runs out)</label>
+        <label class="check"><input type="checkbox" name="everyday"${p.everyday ? " checked" : ""}> Everyday (estimate how much is left from how fast you get through it, instead of logging every use)</label>
         <label class="check"><input type="checkbox" name="vegcheck"${p.veg === "check" ? " checked" : ""}> Check it's vegetarian each time (e.g. a hard cheese)</label>
         <button class="btn ghost">Save details</button>
       </form>
@@ -140,14 +146,16 @@ export function quickAddPreview(items, choices) {
     const level = c.level || it.level || "full";
     const always = c.always ?? it.always;
     const adds = amount === "count" ? `+${esc(countWords(it.n || 1, it.unit))}` : esc(level);
+    const keeps = it.known ? "" : (() => { const life = it.life ?? usualLife({ name: it.name, location: loc }); return life ? `<small class="keeps">keeps ~${life} day${life === 1 ? "" : "s"}</small>` : `<small class="keeps">keeps</small>`; })();
     return `<div class="qarow" data-i="${i}">
       <div class="spread"><span><b>${esc(it.name[0].toUpperCase() + it.name.slice(1))}</b> ${it.known ? `<small class="quiet">· ${esc(LOCATION_NAMES[loc])}</small>` : `<small class="newtag">new</small>`}</span>
-      <span class="small">${adds}</span></div>
+      <span class="small">${adds} ${keeps}</span></div>
       ${it.known ? (amount === "level" ? `<div class="chips tight">${LV.map(l => `<button class="pill${level === l ? " on" : ""}" data-qa-level="${esc(it.product)}:${l}">${l}</button>`).join("")}</div>` : "")
       : `<div class="chips tight">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-qa-loc="${esc(it.product)}:${k}">${l}</button>`).join("")}</div>
         <div class="chips tight"><button class="pill${amount === "count" ? " on" : ""}" data-qa-amount="${esc(it.product)}:count">Count</button><button class="pill${amount === "level" ? " on" : ""}" data-qa-amount="${esc(it.product)}:level">Level</button>
         ${amount === "level" ? LV.map(l => `<button class="pill soft${level === l ? " on" : ""}" data-qa-level="${esc(it.product)}:${l}">${l}</button>`).join("") : ""}
-        <button class="pill${always ? " on" : ""}" data-qa-always="${esc(it.product)}">Always have</button></div>`}
+        <button class="pill${always ? " on" : ""}" data-qa-always="${esc(it.product)}">Always have</button>
+        <button class="pill${(c.everyday ?? it.everyday) ? " on" : ""}" data-qa-everyday="${esc(it.product)}">Everyday</button></div>`}
     </div>`;
   }).join("")}</div>
   <div class="row end"><button class="btn" data-action="qasave">Add ${items.length} item${items.length > 1 ? "s" : ""}</button></div>`;
@@ -211,6 +219,9 @@ export function settingsView({ state, device, syncer, events, snapshots, ai, nb 
       <div class="field">RECIPE MODEL</div>
       <div class="chips">${MODELS.map(([id, label, cost]) => `<button class="pill${ai.model === id ? " on" : ""}" data-model="${id}">${label} <small>${cost}</small></button>`).join("")}</div>
       <p class="quiet small">Haiku until the side-by-side test picks the cheapest one that's good enough. <a href="#/compare">Compare the models</a></p>
+      <div class="field">HERBS AND SPICES</div>
+      <div class="chips"><button class="pill${ai.spices ? " on" : ""}" data-spices>We have plenty of herbs and spices</button></div>
+      <p class="quiet small">On: recipes may use any common dried herb or spice without it being in your kitchen. Fresh herbs are still tracked.</p>
       <div class="field">COACHING MODEL (PLAN IT YOURSELF)</div>
       <div class="chips">${MODELS.map(([id, label]) => `<button class="pill${ai.coachModel === id ? " on" : ""}" data-coachmodel="${id}">${label}</button>`).join("")}</div>
       <div class="field">CUISINES IN THE ROTATION</div>
@@ -341,7 +352,7 @@ export function cookView({ opts, next, useSoon, session, ai, placeName, places, 
         <h2 class="s">Cheap ↔ rich</h2>${seg("cheap", [["cheap", "Cheap"], ["normal", "Normal"], ["rich", "Rich"]], opts.cheap)}
         <h2 class="s">People · nights</h2>
         <div class="spread"><div><div class="step"><button data-people="-1">−</button><b>${opts.people}</b><button data-people="1">+</button></div><div class="small quiet">people</div></div>
-          <div class="nightseg">${seg("nights", [["1", "1"], ["2", "2"], ["3", "3"], ["auto", "CupboardCalc picks"]], opts.nights)}<div class="small quiet">nights</div></div></div>
+          <div class="nightseg">${seg("nights", [["1", "1"], ["2", "2"], ["3", "3"], ["auto", "Auto"]], opts.nights)}<div class="small quiet">nights</div></div></div>
         <h2 class="s">Anything else</h2>
         <input id="cooktext" value="${esc(opts.text || "")}" maxlength="200" placeholder='e.g. "Korean", "use the black garlic"'>
         <h2 class="s">Or</h2>
@@ -547,9 +558,9 @@ export function cookedSheet(c, { aiReady }) {
     <div class="row end"><button type="button" class="btn ghost" data-action="cookedhand">Tick it myself</button><button class="btn"${aiReady ? "" : " disabled"}>Work it out</button></div>
     ${aiReady ? "" : `<p class="small quiet">AI is off (no key, or the month's cap reached): tick it yourself instead.</p>`}</form>`;
   if (c.phase === "thinking") return `<h2 class="sheet-title">I cooked…</h2><div class="spinner"></div><p class="quiet center">Working out what you used…</p>`;
-  const rows = c.rows.filter(r => c.hand || true);
-  return `<h2 class="sheet-title">I cooked…</h2>
-    ${c.hand ? `<label class="field">WHAT WAS IT?<input id="cookedtitle" value="${esc(c.title || "")}" maxlength="80" placeholder="e.g. Mushroom pasta"></label>` : `<p class="small"><b>${esc(c.title)}</b>${c.cuisine ? ` · logged as ${esc(c.cuisine)}, so the rotation knows` : ""}</p>`}
+  const rows = c.rows;
+  return `<h2 class="sheet-title">${c.used ? "Used…" : "I cooked…"}</h2>
+    ${c.used ? `<p class="small quiet">${esc(c.applied ? `Done: ${c.applied}. ` : "")}Not sure about these. Fix or leave out:</p>` : c.hand ? `<label class="field">WHAT WAS IT?<input id="cookedtitle" value="${esc(c.title || "")}" maxlength="80" placeholder="e.g. Mushroom pasta"></label>` : `<p class="small"><b>${esc(c.title)}</b>${c.cuisine ? ` · logged as ${esc(c.cuisine)}, so the rotation knows` : ""}</p>`}
     <h2 class="s">${c.hand ? "Change what you used" : "CupboardCalc thinks you used"} <em>${c.hand ? "" : "tick or fix"}</em></h2>
     <div class="loc">${rows.length ? rows.map(r => `<div class="used${r.keep ? "" : " off"}"><span>${esc(r.name)}<small class="quiet">${r.amount === "count" ? `had ${r.from}` : `was ${r.from}`}</small></span>
       <span class="row tight">${rowCtl(r, "cr")}${c.hand ? "" : `<button class="okbox${r.keep ? (r.sure ? "" : " ask") : " no"}" data-crkeep="${esc(r.id)}">${r.keep ? (r.sure ? "✓" : "?") : "✗"}</button>`}</span></div>`).join("")
@@ -649,4 +660,20 @@ export function planView(p, { focus, aiReady, writing }) {
       <p class="small quiet">Coached for ${esc(fmtGbp(p.gbp || 0))}.</p>
       <div class="row end"><button class="btn"${writing || !aiReady ? " disabled" : ""} data-action="planwrite">${writing ? "Writing it up…" : "Write it up as a recipe"}</button></div>
     </section>` : ""}`;
+}
+
+// ---- checks at the moments that matter (D80) ----
+export function cookCheckSheet(c) {
+  return `<h2 class="sheet-title">Still got these?</h2><p class="small quiet">So the recipe only uses what's really there. Tap anything that's gone.</p>
+    <div class="loc">${c.items.map(it => `<div class="used${it.gone ? " off" : ""}"><span>${esc(it.name)}${it.estimated ? `<small class="quiet">estimated: ${esc(it.estimated)}</small>` : ""}</span>
+      <button class="okbox${it.gone ? " no" : ""}" data-cc="${esc(it.id)}">${it.gone ? "✗" : "✓"}</button></div>`).join("")}</div>
+    <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="cookchecked">${c.items.some(i => i.gone) ? "Write it without those" : "All good, write it"}</button></div>`;
+}
+export function shopCheckSheet(rows) {
+  const LV = [["full", "Plenty"], ["some", "Some"], ["low", "Low"], ["out", "Out"]];
+  return `<h2 class="sheet-title">Before you shop</h2><p class="small quiet">The everyday things and anything low. One tap each, or leave the ones you're not sure of.</p>
+    <div class="loc">${rows.length ? rows.map(r => `<div class="used"><span>${esc(r.name)}<small class="quiet">${r.estimated ? `probably ${esc(r.level)}` : esc(r.level)}</small></span>
+      <span class="chips tight">${(r.amount === "count" ? [["full", "Got some"], ["out", "Out"]] : LV).map(([l, t]) => `<button class="pill${r.done === l ? " on" : ""}" data-sc="${esc(r.id)}:${l}">${t}</button>`).join("")}</span></div>`).join("")
+      : `<div class="used quiet small">Nothing to check.</div>`}</div>
+    <div class="row end"><button class="btn" data-close>Done</button></div>`;
 }
