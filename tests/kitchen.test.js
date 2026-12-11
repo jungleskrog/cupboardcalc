@@ -175,3 +175,15 @@ test("everyday items: the level is estimated from how fast they go; a level set 
   const plain = [mk(...K.newProduct({ name: "Rice" }), T), mk(...K.addStock("home", "p-rice"), T)];
   assert.equal(K.kitchenView(K.reduce(plain), "home", T + 99 * day).byLocation.cupboard[0].estimated, undefined, "only everyday items are estimated");
 });
+
+test("a use-by date the cook sets beats the usual life; restocking clears it", () => {
+  const T = Date.parse("2026-12-11T12:00:00Z"), day = 864e5;
+  const events = [ev(K.newProduct({ name: "Greek yoghurt", location: "fridge" })), ev(K.addStock("home", "p-greek-yoghurt")),
+    ev(["stock.useby", { place: "home", product: "p-greek-yoghurt", date: "2026-12-13" }])];
+  let st = K.reduce(events), it = st.stock.get("home").get("p-greek-yoghurt"), p = st.products.get("p-greek-yoghurt");
+  assert.equal(it.useBy, "2026-12-13");
+  assert.equal(K.daysLeft(it, p, T), 2); assert.equal(K.freshness(it, p, T), "soon");
+  assert.equal(K.freshness(it, p, T + 2 * day), "now"); assert.equal(K.freshness(it, p, T + 3 * day), "check");
+  st = K.reduce([...events, ev(K.addStock("home", "p-greek-yoghurt"))]);
+  assert.equal(st.stock.get("home").get("p-greek-yoghurt").useBy, null);
+});

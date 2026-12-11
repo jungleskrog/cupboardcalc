@@ -236,8 +236,9 @@ try {
   await check("the notebook: her name, a pasted note read into moves, non-vegetarian ones dropped, the cook keeps what's right", async () => {
     await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('#friendname')");
     await evaluate("(() => { const n = document.querySelector('#friendname'); n.value = 'Sam'; n.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
+    await evaluate("location.hash = '#/notebook'; true");
     await click("[data-action=noteadd]"); await until("document.querySelector('#notetext')");
-    api.queue = [msg({ title: "Her squash lasagna", moves: [
+    api.queue = [msg({ title: "Her squash lasagna", recipe: { is_recipe: true, name: "Squash lasagna", serves: "4", ingredients: ["1 butternut squash", "250 g ricotta", "1 lemon", "lasagne sheets"], steps: ["Roast the squash until the edges catch.", "Mix ricotta with lemon zest.", "Layer and bake 40 min."] }, moves: [
       { kind: "swap", text: "Ricotta and lemon instead of béchamel.", applies_to: "lasagna", map_id: "template.lasagna" },
       { kind: "rule", text: "Always finish beans with something sharp.", applies_to: "beans", map_id: "principle.acid-brightens" },
       { kind: "rule", text: "A spoon of anchovy paste in the sauce.", applies_to: "sauce", map_id: null },
@@ -246,7 +247,19 @@ try {
     await until("document.querySelectorAll('[data-notekeep]').length === 3");
     await sleep(250); await shot("27-phone-notebook");
     await click("[data-notekeep='2']"); await click("[data-action=notesave]");
-    await until("document.querySelector('main').innerText.includes('Her squash lasagna') && document.querySelector('main').innerText.includes('2 moves kept')");
+    await until("location.hash.startsWith('#/her/') && document.querySelector('main').textContent.includes('Her method') && document.querySelector('main').textContent.includes('Mix ricotta with lemon zest') && document.querySelector('main').textContent.includes('Moves taken from it')");
+    const kept = await evaluate("[...document.querySelectorAll('main .friend')].map(x => x.parentElement.innerText).join(' | ')");
+    if ((kept.match(/\|/g) || []).length !== 1) throw new Error("moves shown: " + kept);
+    await evaluate("location.hash = '#/notebook'; true"); await until("document.querySelector('.notebooklist')?.innerText.includes('Squash lasagna')");
+  });
+  await check("the notebook: a tips-only entry can be removed, and its moves go with it", async () => {
+    await click("[data-action=noteadd]"); await until("document.querySelector('#notetext')");
+    api.queue = [msg({ title: "Quick tip", recipe: { is_recipe: false, name: "", serves: "", ingredients: [], steps: [] }, moves: [{ kind: "rule", text: "Salt the pasta water well.", applies_to: "pasta", map_id: null }] })];
+    await evaluate("document.querySelector('#notetext').value = 'salt the water'; document.querySelector('#noteform').requestSubmit(); true");
+    await until("document.querySelectorAll('[data-notekeep]').length === 1"); await click("[data-action=notesave]");
+    await until("location.hash.startsWith('#/her/') && document.querySelector('[data-action=removeher]')");
+    await click("[data-action=removeher]");
+    await until("location.hash === '#/notebook' && !document.querySelector('main').innerText.includes('Quick tip') && document.querySelector('main').innerText.includes('Squash lasagna')");
   });
   await check("Make me a meal: three ideas, a non-vegetarian one dropped, the rotation in the request", async () => {
     api.queue = [msg(ideasReply)]; api.bodies = [];
@@ -474,6 +487,14 @@ try {
     await until("document.querySelector('.ingcard')?.innerText.includes('watermelon, olives, oregano')");
     await sleep(250); await shot("26-phone-card");
     await click(".sheet [data-close]");
+  });
+  await check("use-by: set a date on an item, it shows days left and joins Going off soon", async () => {
+    await click(".item[data-pid=p-feta]"); await until("document.querySelector('#useby')");
+    const d = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+    await evaluate(`(() => { const i = document.querySelector('#useby'); i.value = '${d}'; i.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+    await until("document.querySelector('.sheet').textContent.includes('days left') && document.querySelector('[data-useby-clear]')");
+    await click(".sheet [data-close]");
+    await until("document.querySelector('.goingoff')?.textContent.includes('Feta')");
   });
 
   await check("only CupboardCalc's own storage exists on the shared origin", async () => {

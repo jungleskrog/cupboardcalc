@@ -10,6 +10,7 @@
 //   kit.set       { items }                           setup.done {}
 //   stock.checked { place, product }                  the fridge check: still here (stops asking for a while)
 //   stock.flag    { place, product, useNow }          the fridge check: going off → use now
+//   stock.useby   { place, product, date }            a use-by date the cook set ("YYYY-MM-DD", or null to clear) (D91)
 //   undo          { target }                          cancels an earlier event (an undo can itself be undone)
 //
 // Ids that two devices might create independently are worked out, not random, so the same thing made on
@@ -134,7 +135,7 @@ export function reduce(events) {
         const it = itemOf(e.place, e.product, e.at);
         if (p.amount === "count") it.count = Math.max(0, it.count) + (e.n || p.pack || 1);
         else it.level = "full";
-        it.addedAt = e.at; it.updatedAt = e.at; it.checkedAt = null; it.useNow = false; it.restocks.push(e.at); it.setAt = null;
+        it.addedAt = e.at; it.updatedAt = e.at; it.checkedAt = null; it.useNow = false; it.restocks.push(e.at); it.setAt = null; it.useBy = null;
         break;
       }
       case "stock.set": {
@@ -143,13 +144,14 @@ export function reduce(events) {
         const wasOut = isOut(it, s.products.get(e.product));
         if (e.count != null) it.count = Math.max(0, e.count);
         if (e.level) it.level = e.level;
-        if (wasOut && !isOut(it, s.products.get(e.product))) { it.addedAt = e.at; it.checkedAt = null; it.useNow = false; }
+        if (wasOut && !isOut(it, s.products.get(e.product))) { it.addedAt = e.at; it.checkedAt = null; it.useNow = false; it.useBy = null; }
         it.updatedAt = e.at; it.setAt = e.at;
         break;
       }
       case "stock.move": if (s.products.has(e.product) && LOCATION_NAMES[e.location]) { itemOf(e.place, e.product, e.at).location = e.location; } break;
       case "stock.checked": { const it = s.stock.get(e.place)?.get(e.product); if (it) it.checkedAt = e.at; break; }
       case "stock.flag": { const it = s.stock.get(e.place)?.get(e.product); if (it) it.useNow = !!e.useNow; break; }
+      case "stock.useby": { const it = s.stock.get(e.place)?.get(e.product); if (it) it.useBy = /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") ? e.date : null; break; }
       case "kit.set": if (Array.isArray(e.items)) s.kit = [...e.items]; break;
       case "setup.done": s.setup = true; break;
     }
@@ -163,8 +165,13 @@ export const isOut = (item, product) => (product?.amount === "count" ? item.coun
  * How fresh an item is (docs/03 §3, docs/17): "now" (the cook said it's going off), "check" (its usual life has
  * passed: ask in the fridge check), "soon" (most of its life has gone), or null.
  */
+/** Days until a use-by date the cook set (the end of that day), or null. */
+export const daysToUseBy = (item, now) => item.useBy ? (Date.parse(item.useBy + "T23:59:59") - now) / 864e5 : null;
+
 export function freshness(item, product, now) {
   if (item.useNow) return "now";
+  const ub = daysToUseBy(item, now);
+  if (ub != null) return ub < 0 ? "check" : ub < 1 ? "now" : ub < 3 ? "soon" : null;   // the cook's date beats the usual life (D91)
   const life = usualLife(product);
   if (!life || !item.addedAt) return null;
   const days = (now - Date.parse(item.addedAt)) / 864e5;
@@ -196,6 +203,8 @@ export function estimate(item, product, now) {
 
 /** Whole days of an item's usual life left (negative once past it), or null if it keeps. */
 export function daysLeft(item, product, now) {
+  const ub = daysToUseBy(item, now);
+  if (ub != null) return Math.max(0, Math.floor(ub));
   const life = usualLife(product);
   if (!life || !item.addedAt) return null;
   return Math.round(life - (now - Date.parse(item.addedAt)) / 864e5);
@@ -240,6 +249,7 @@ export function describe(e, state) {
     case "place.rename": return `Renamed a place to ${e.name}`;
     case "kit.set": return "Changed the kit list";
     case "stock.checked": return `${pn(e.product)}: still good`;
+    case "stock.useby": return e.date ? "Set a use-by date" : "Cleared a use-by date";
     case "stock.flag": return `${pn(e.product)}: use now`;
     case "meal.logged": return `Cooked: ${e.title || "a meal"}`;
     case "shop.add": return `Shopping list: ${e.name}`;
@@ -249,6 +259,7 @@ export function describe(e, state) {
     case "card.review": return `Review: ${e.right ? "got" : "missed"} a card`;
     case "plan.coached": return `Your plan "${e.title}" coached as sound`;
     case "coach.model": return "Changed the coaching model";
+    case "notebook.recipe": return "Kept a notebook entry as a recipe";
     case "chat.msg": return e.role === "cook" ? `You asked: ${String(e.text).slice(0, 60)}` : null;
     case "cook.portion": return "Portions changed";
     case "pantry.spices": return e.on ? "Herbs and spices: assumed" : "Herbs and spices: tracked";

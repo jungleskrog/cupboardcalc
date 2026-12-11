@@ -167,7 +167,8 @@ test("to buy only when the kitchen is low (or rich); never on cheap", () => {
   const plenty = { count: LOW_STOCK + 5 }, low = { count: 3 };
   assert.equal(allowsBuying({ cheap: "normal" }, plenty), false);
   assert.equal(allowsBuying({ cheap: "normal" }, low), true);
-  assert.equal(allowsBuying({ cheap: "rich" }, plenty), true);
+  assert.equal(allowsBuying({ cheap: "rich" }, plenty), false, "Rich alone never adds shopping (D90)");
+  assert.equal(allowsBuying({ cheap: "normal", text: "going to Aldi later" }, plenty), true);
   assert.equal(allowsBuying({ cheap: "cheap" }, low), false);
   const state = K.reduce([]);
   const r = C.ideasRequest({ stock: { lines: [], always: [], count: 20 }, kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1, cheap: "normal" }, cuisines: ["Greek", "Thai", "Korean"], recent: [] });

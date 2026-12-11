@@ -96,6 +96,7 @@ items are added as the cook reports problems with CupboardCalc.
 
 | Date | Stage | State |
 |---|---|---|
+| 2026-12-12 | Notebook and use-by | Her recipes kept whole with a notebook page, Cook it, remove; Rich buys nothing; use-by dates on items. 128 logic + 48 browser tests |
 | 2026-12-12 | First-meal fixes | Proper plates and portion sizes, feedback goes into requests, nights match the idea, longer reviews, conversations after a meal and Ask while cooking. 126 logic + 46 browser tests |
 | 2026-12-12 | Cooking clock | Where am I? on the cooking screen (plan by the clock, pause, line up), ready-made first in recipes, the doubled Notice wording fixed. 123 logic + 45 browser tests |
 | 2026-12-12 | 4b: Less logging | Built and published: the Used bar, everyday items estimated, Still got these? before cooking, the pre-shop check, herbs and spices assumed, use-by shown. 121 logic + 45 browser tests |

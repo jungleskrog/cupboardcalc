@@ -52,3 +52,18 @@ test("recipes can follow her moves: the step carries a copy of the move, and a b
   const rr = recipeRequest({ idea: { title: "x", cuisine: "French", one_line: "y" }, stock: stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, friend: N.moveLines(friend) });
   assert.match(rr.text, /0\. \[rule\] Take eggs off/);
 });
+
+test("a pasted recipe is kept whole alongside its moves; removing the entry removes its moves too", () => {
+  const raw = { title: "Pita chips", moves: [{ kind: "technique", text: "Air fry pita triangles 5 minutes.", applies_to: "pita", map_id: null }],
+    recipe: { is_recipe: true, name: "Air-fryer pita chips", serves: "2", ingredients: ["2 pitas", "1 tbsp oil", "paprika"], steps: ["Cut into triangles.", "Toss in oil and paprika.", "Air fry 5 min."] } };
+  const got = N.checkMoves(raw, null, notVegetarian);
+  assert.equal(got.recipe.name, "Air-fryer pita chips"); assert.equal(got.recipe.steps.length, 3);
+  assert.equal(N.checkMoves({ ...raw, recipe: { is_recipe: false, name: "", serves: "", ingredients: [], steps: [] } }, null, notVegetarian).recipe, null);
+  assert.deepEqual(N.checkHerRecipe({ is_recipe: true, name: "Carbonara", serves: "", ingredients: ["pancetta", "eggs"], steps: ["Fry the pancetta."] }, notVegetarian).warnings.length > 0, true);
+  const events = [{ id: "a", type: "notebook.add", title: "Pita chips", text: "...", recipe: got.recipe, at: "1" }, { id: "m", type: "friend.move", source: "a", kind: "rule", text: "x", at: "2" }];
+  const nb = N.notebook(events);
+  assert.equal(nb.recipes.length, 1); assert.equal(nb.moves.length, 1);
+  const gone = N.notebook(events, new Set(["a"]));
+  assert.equal(gone.sources.length, 0); assert.equal(gone.moves.length, 0, "its moves go with it");
+  assert.match(N.herText(got.recipe, "Sam's"), /Follow it faithfully[\s\S]*2\. Toss in oil and paprika/);
+});

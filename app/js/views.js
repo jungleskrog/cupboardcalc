@@ -1,7 +1,7 @@
 // HTML for the screens, from the approved mockups (docs/13). Pure string builders: the controller (main.js)
 // owns state and events.
 import { esc, ago, SPROUT } from "./ui.js";
-import { LOCATIONS, LOCATION_NAMES, LEVELS, KIT, STARTERS, kitchenView, describe, usualLife } from "./kitchen.js";
+import { LOCATIONS, LOCATION_NAMES, LEVELS, KIT, STARTERS, kitchenView, describe, usualLife, daysLeft, isOut as isOutItem } from "./kitchen.js";
 import { guessLocation } from "./quickadd.js";
 import { APP_VERSION } from "./config.js";
 import { fmtGbp } from "./prices.js";
@@ -99,6 +99,9 @@ export function itemSheet(state, place, pid, { card = null, cardBusy = false, ai
     <div class="field">${p.amount === "count" ? `HOW MANY${p.unit ? ` ${esc(p.unit.toUpperCase())}` : ""}` : "HOW MUCH"}</div>${amount}
     <div class="field">WHERE IT LIVES</div>
     <div class="chips">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-move="${k}">${l}</button>`).join("")}</div>
+    ${it.addedAt && !isOutItem(it, p) ? (() => { const dl = daysLeft(it, p, Date.now()); return `<div class="field">USE BY${dl != null ? ` <span class="quiet">· ${dl === 0 ? "today" : `${dl} day${dl === 1 ? "" : "s"} left`}</span>` : ""}</div>
+    <div class="spread usebyrow"><button class="pill${it.useNow ? " on" : ""}" data-usenow="${it.useNow ? "0" : "1"}">Use it soon</button>
+      <label class="small">Date <input type="date" id="useby" value="${esc(it.useBy || "")}"></label>${it.useBy ? `<button class="linkbtn" data-useby-clear="1">Clear</button>` : ""}</div>`; })() : ""}
     ${card ? `<div class="card ingcard"><p class="small">${esc(card.what)}</p>
         ${card.goes_with.length ? `<p class="small"><b>Goes with:</b> ${esc(card.goes_with.join(", "))}</p>` : ""}
         ${card.cuisines.length ? `<p class="small"><b>Used in:</b> ${esc(card.cuisines.join(", "))}</p>` : ""}
@@ -113,7 +116,7 @@ export function itemSheet(state, place, pid, { card = null, cardBusy = false, ai
           <label class="field">COUNTED AS<input name="unit" value="${esc(p.unit ?? "")}" maxlength="20" placeholder="e.g. tins, bananas"></label>
           <label class="field">ONE BUY ADDS<input name="pack" type="number" min="1" max="99" value="${esc(p.pack ?? "")}" placeholder="1"></label>
         </div><div class="two">
-          <label class="field">USUALLY LASTS (DAYS)<input name="freshDays" type="number" min="1" max="999" value="${esc(p.freshDays ?? "")}" placeholder="keeps"></label>
+          <label class="field">USUALLY LASTS (DAYS)<input name="freshDays" type="number" min="1" max="999" value="${esc(p.freshDays ?? "")}" placeholder="${usualLife(p) ? `about ${usualLife(p)}` : "keeps"}"></label>
         </div>
         <label class="check"><input type="checkbox" name="always"${p.always ? " checked" : ""}> Always there (assume it's in until it runs out)</label>
         <label class="check"><input type="checkbox" name="everyday"${p.everyday ? " checked" : ""}> Everyday (estimate how much is left from how fast you get through it, instead of logging every use)</label>
@@ -235,8 +238,7 @@ export function settingsView({ state, device, syncer, events, snapshots, ai, nb 
       <h2 class="cardh">Notebook</h2>
       <p class="quiet small">Recipes and tips from a friend who cooks by intuition. Paste what she sent; her moves are pulled out for you to keep. Her name and words stay in your own data, never anywhere public.</p>
       <label class="field">HER NAME (SHOWN AS "…'S RULE")<input id="friendname" value="${esc(nb.name)}" maxlength="30" placeholder="optional"></label>
-      ${nb.sources.length ? `<ul class="hist">${nb.sources.map(src => `<li><span>${esc(src.title)}<small>${src.moves.length} move${src.moves.length === 1 ? "" : "s"} kept · ${esc(ago(src.at))}</small></span></li>`).join("")}</ul>` : ""}
-      <button class="btn ghost" data-action="noteadd"${ai.budget.capped || !ai.keyTail ? " disabled" : ""}>Add something she sent</button>
+      <a class="btn ghost" href="#/notebook">Open the notebook${nb.sources.length ? ` (${nb.recipes.length} recipe${nb.recipes.length === 1 ? "" : "s"}, ${nb.sources.length} in all)` : ""}</a>
     </section>
     <section class="card">
       <h2 class="cardh">Places</h2>
@@ -324,7 +326,7 @@ export function receiptView(p, { placeName, products, seen }) {
 }
 
 // ---- Cook (mockups 3, 4, M3) ----
-export function cookView({ opts, next, useSoon, session, ai, placeName, places, place }) {
+export function cookView({ opts, next, useSoon, session, ai, placeName, places, place, nb = null }) {
   const pill = (k, label) => `<button class="pill${opts[k] ? " on" : ""}" data-opt="${k}">${label}</button>`;
   const seg = (attr, vals, cur) => `<div class="seg">${vals.map(([v, l]) => `<button data-${attr}="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const opt = [...places.values()].map(p => `<option value="${esc(p.id)}"${p.id === place ? " selected" : ""}>${esc(p.name)}</option>`).join("");
@@ -359,7 +361,7 @@ export function cookView({ opts, next, useSoon, session, ai, placeName, places, 
         <h2 class="s">Anything else</h2>
         <input id="cooktext" value="${esc(opts.text || "")}" maxlength="200" placeholder='e.g. "Korean", "use the black garlic"'>
         <h2 class="s">Or</h2>
-        <div class="row"><a class="btn ghost" href="#/plan">I'll plan it</a><a class="btn ghost" href="#/journal">Cook again</a></div>
+        <div class="row"><a class="btn ghost" href="#/plan">I'll plan it</a><a class="btn ghost" href="#/journal">Cook again</a>${nb?.recipes.length ? `<a class="btn ghost" href="#/notebook">${esc(nb.label)} recipes</a>` : ""}</div>
       </div>
       <div class="cookideas">${status}${ideas}</div>
     </div>`;
@@ -624,14 +626,15 @@ export function mapEntryView(e, { map, seen, fillings, taught = [], moves = [], 
 export function noteSheet(n, { label }) {
   if (n.phase === "paste") return `<h2 class="sheet-title">Add to the notebook</h2>
     <form id="noteform"><textarea id="notetext" rows="8" maxlength="6000" placeholder="Paste a recipe or tip she sent (from your Notes app)">${esc(n.text || "")}</textarea>
-    <p class="small quiet">CupboardCalc pulls out her moves (dish shapes she riffs on, swaps, rules of thumb) for you to check. About 0.1p.</p>
+    <p class="small quiet">A recipe is kept whole, ready to cook. Her moves (dish shapes she riffs on, swaps, rules of thumb) are pulled out too, for you to check. About 0.1p.</p>
     <div class="row end"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Read it</button></div></form>`;
   if (n.phase === "reading") return `<h2 class="sheet-title">Add to the notebook</h2><div class="spinner"></div><p class="quiet center">Reading it…</p>`;
   return `<h2 class="sheet-title">${esc(n.title)}</h2>
-    <p class="small quiet">${n.moves.length ? `Keep the ones that are really ${label === "Your friend's" ? "hers" : esc(label)}. Tap to leave one out.` : "Nothing reusable found in that. You can still keep it for reference."}</p>
+    ${n.recipe ? `<section class="card"><p><b>Recipe kept whole:</b> ${esc(n.recipe.name)}</p><p class="small quiet">${n.recipe.ingredients.length} ingredients · ${n.recipe.steps.length} steps in her words. You can cook it from the notebook.</p></section>` : ""}
+    <p class="small quiet">${n.moves.length ? `Moves to carry to other meals: keep the ones that are really ${label === "Your friend's" ? "hers" : esc(label)}. Tap to leave one out.` : n.recipe ? "" : "Nothing reusable found in that. You can still keep it for reference."}</p>
     <div class="loc">${n.moves.map((m, i) => `<div class="used${m.keep ? "" : " off"}"><span>${esc(m.text)}<small class="quiet">${esc(m.kind)}${m.applies_to ? ` · ${esc(m.applies_to)}` : ""}${m.map_id ? " · on the map" : ""}</small></span>
       <button class="okbox${m.keep ? "" : " no"}" data-notekeep="${i}">${m.keep ? "✓" : "✗"}</button></div>`).join("")}</div>
-    <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="notesave">Keep ${n.moves.filter(m => m.keep).length}</button></div>`;
+    <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="notesave">${n.recipe ? "Save" : `Keep ${n.moves.filter(m => m.keep).length}`}</button></div>`;
 }
 
 // ---- Review (docs/18 §4) ----
@@ -705,4 +708,33 @@ export function askSheet(msgs, { busy, aiReady }) {
     <div class="chat">${bubbles(msgs) || `<p class="small quiet">Stuck? "It's sticking, what now?", "No lemon, what instead?"</p>`}${busy ? `<div class="bubble ai quiet">Thinking…</div>` : ""}</div>
     <form id="askform" class="chatform"><textarea id="asktext" rows="2" maxlength="600" placeholder="Ask about this step"></textarea><button class="btn"${aiReady && !busy ? "" : " disabled"}>Send</button></form>
     <div class="row end"><button class="btn ghost" data-close>Back to cooking</button></div>`;
+}
+
+// ---- the notebook pages (D88, D89) ----
+export function notebookView(nb, { aiReady }) {
+  const item = src => `<li><a href="#/her/${esc(src.id)}"><span>${esc(src.recipe?.name || src.title)}<small>${src.recipe ? `${src.recipe.ingredients.length} ingredients · ` : ""}${src.moves.length} move${src.moves.length === 1 ? "" : "s"} · ${esc(ago(src.at))}</small></span><span class="quiet">›</span></a></li>`;
+  const notes = nb.sources.filter(s => !s.recipe);
+  return `<header class="mhead"><h1>${esc(nb.label)} notebook</h1><a class="linkbtn" href="#/settings">Settings ›</a></header>
+    <button class="btn" data-action="noteadd"${aiReady ? "" : " disabled"}>Add something she sent</button>
+    ${aiReady ? "" : `<p class="small quiet">Adding needs the AI (an API key, and this month's cap not reached).</p>`}
+    <h2 class="s">Recipes <em>${nb.recipes.length}</em></h2>
+    ${nb.recipes.length ? `<ul class="hist notebooklist">${nb.recipes.map(item).join("")}</ul>` : `<p class="small quiet">None yet. Paste a recipe she sent and it's kept whole, ready to cook.</p>`}
+    ${notes.length ? `<h2 class="s">Tips and notes <em>${notes.length}</em></h2><ul class="hist notebooklist">${notes.map(item).join("")}</ul>` : ""}`;
+}
+export function herView(src, { label, aiReady, busy }) {
+  if (!src) return `<header class="mhead"><h1>Not found</h1><a class="linkbtn" href="#/notebook">Notebook ›</a></header><p class="quiet">That entry has been removed.</p>`;
+  const r = src.recipe;
+  return `<header class="mhead"><h1 class="rtitle">${esc(r?.name || src.title)}</h1><a class="linkbtn" href="#/notebook">Notebook ›</a></header>
+    <p class="small quiet rsum">${esc(label)} ${r ? "recipe" : "note"}${r?.serves ? ` · serves ${esc(r.serves)}` : ""} · added ${esc(ago(src.at))}</p>
+    ${r ? `${r.warnings.length ? `<div class="banner">Not vegetarian as written (${esc(r.warnings.join(", "))}): CupboardCalc will swap ${r.warnings.length === 1 ? "it" : "them"} when it writes it up.</div>` : ""}
+      <h2 class="s">Ingredients</h2><section class="card">${r.ingredients.map(i => `<div class="ing"><span>${esc(i)}</span></div>`).join("")}</section>
+      <h2 class="s">Her method</h2><section class="card"><ol class="mini">${r.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></section>
+      <button class="btn" data-action="cookher"${aiReady && !busy ? "" : " disabled"}>${busy ? "Writing it up…" : "Cook it"}</button>
+      <p class="small quiet">Written up her way, with timings, timers and a taste checkpoint, using what's in your kitchen (anything missing is swapped or goes on the shopping list). About 0.4p.</p>`
+    : `<section class="card"><p class="small pre">${esc(src.text || "")}</p></section>
+      ${src.text ? `<button class="btn ghost" data-action="readher"${aiReady && !busy ? "" : " disabled"}>${busy ? "Reading…" : "This is a recipe: keep it as one"}</button>` : ""}`}
+    ${src.moves.length ? `<h2 class="s">Moves taken from it</h2><section class="card">${src.moves.map(m => `<p class="small"><span class="friend">${esc(m.kind)}</span> ${esc(m.text)}</p>`).join("")}</section>` : ""}
+    ${r && src.text ? `<details class="qa"><summary>What she sent</summary><p class="small pre">${esc(src.text)}</p></details>` : ""}
+    <button class="btn ghost danger" data-action="removeher">Remove from the notebook</button>
+    <p class="small quiet">Removes it and its moves. You can undo it straight after, or from Settings › Recent changes.</p>`;
 }

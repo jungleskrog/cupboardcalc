@@ -71,13 +71,15 @@ export function feedbackLines(events, limit = 8) {
 /** May a meal ask for something to buy? Never on cheap; on rich, one special thing; otherwise only when the kitchen is
  * running low (fewer than LOW_STOCK items). The cook asked for this: "a to-buy option only when my stocks are low". */
 export const LOW_STOCK = 8;
-export const allowsBuying = (opts, stock) => opts.cheap !== "cheap" && (opts.cheap === "rich" || (stock?.count ?? 0) < LOW_STOCK);
+// Something to buy only when the kitchen is genuinely low, or the cook asks for it ("going shopping"); never just for Rich (D90).
+export const ASKS_TO_BUY = /\b(shop|shopping|buy|to the shops|aldi|supermarket|pick up)\b/i;
+export const allowsBuying = (opts, stock) => opts.cheap !== "cheap" && ((stock?.count ?? 0) < LOW_STOCK || ASKS_TO_BUY.test(opts.text || ""));
 
 /** The request for three ideas. */
 export function ideasRequest({ stock, kit, opts, cuisines, recent, teach = null, friend = [], feedback = [] }) {
   const system = `You suggest meals for CupboardCalc, a kitchen app. ${COOK}
 Suggest exactly three different meals that can be made from the cook's stock plus their always-there basics.
-${!allowsBuying(opts, stock) ? "Use only what's listed: nothing to buy." : opts.cheap === "rich" ? "You may add at most one thing to buy if it makes the dish special." : "The kitchen is running low, so you may add at most one thing to buy, and only if it really matters."}
+${!allowsBuying(opts, stock) ? "Use only what's listed: nothing to buy." : ASKS_TO_BUY.test(opts.text || "") ? "The cook is going shopping, so you may add at most one or two things to buy if they make the dish." : "The kitchen is running low, so you may add at most one thing to buy, and only if it really matters."}
 ${opts.soon === false ? "" : "Favour items marked USE SOON. "}Prefer frozen or ready-made items the cook already has over making the same thing from scratch. Each idea must be clearly different (cuisine, method or main ingredient). Don't repeat the recent meals.
 uses: the stock ids (from the list, exactly) the meal relies on. to_buy: plain names of anything not in stock.
 lesson_id: the one idea from the cooking map the meal teaches, chosen from "Ready to learn" where the meal suits one, else from "To practise" (use the id exactly). lesson: that idea's name in a few words.`;
@@ -114,7 +116,7 @@ export const IDEAS_SCHEMA = { type: "object", additionalProperties: false, requi
 /** The request for one full recipe. */
 export function recipeRequest({ idea, stock, kit, opts, mapList = null, met = [], friend = [], named = [], feedback = [] }) {
   const system = `You write recipes for CupboardCalc, a kitchen app that teaches cooking. ${COOK}
-Write the full recipe for the chosen idea, cooked from the cook's stock plus always-there basics${!allowsBuying(opts, stock) && !(idea.to_buy || []).length ? " only (nothing to buy)" : " (anything else must be marked to_buy)"}.
+Write the full recipe for the chosen idea, cooked from the cook's stock plus always-there basics${!allowsBuying(opts, stock) && !(idea.to_buy || []).length && !idea.her ? " only (nothing to buy)" : " (anything else must be marked to_buy)"}.
 
 Ingredients: one line per ingredient. product_id is the stock id exactly as listed. How much of the stock item goes: for a counted item, a whole use_count; otherwise use_share: "all", "most", "half" or "a little". amount is what the cook measures, in words ("1 tin", "200 g", "2 tbsp").
 
@@ -127,7 +129,7 @@ ${opts.nights > 1 || opts.nights === "auto" ? "If it covers more than one night,
 ${FIELD_GUIDE}
 ${opts.portionLine || ""}
 Quantities for ${opts.people} ${opts.people === 1 ? "person" : "people"} × ${opts.nights === "auto" ? "the nights you chose" : `${opts.nights} night${opts.nights > 1 ? "s" : ""}`}.${opts.quick ? " Total time 30 minutes or less." : ""}`;
-  const text = `The idea: ${idea.title} (${idea.cuisine}). ${idea.one_line}${idea.to_buy?.length ? ` To buy: ${idea.to_buy.join(", ")}.` : ""}
+  const text = `${idea.herText ? idea.herText + "\n\n" : ""}The idea: ${idea.title} (${idea.cuisine}). ${idea.one_line}${idea.to_buy?.length ? ` To buy: ${idea.to_buy.join(", ")}.` : ""}
 Kitchen stock (id | name | amount | where | notes):
 ${stock.lines.join("\n")}
 Always there (assume available; quote their ids): ${stock.always.join("; ")}${opts.spices ? `

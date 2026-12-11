@@ -123,7 +123,7 @@ async function main() {
       if (full || !document.activeElement?.matches("#cooktext")) {
         const prefs = C.cookPrefs(events), b = budget(events);
         $("#view").innerHTML = V.cookView({ opts: cookOpts, next: C.rotation(prefs.cuisines, events)[0] || { cuisine: "any" }, useSoon: C.stockContext(state, place).useSoon,
-          session, places: state.places, place, ai: { ready: !!apiKey && !b.capped, hasKey: !!apiKey, budget: b, run } });
+          session, places: state.places, place, ai: { ready: !!apiKey && !b.capped, hasKey: !!apiKey, budget: b, run }, nb: nbook() });
       }
     } else if (r === "cooking") {
       $("#view").innerHTML = V.cookingView(run, Date.now(), { wake: !!wakeLock, friendLabel: nbook().label });
@@ -141,6 +141,11 @@ async function main() {
       const id = decodeURIComponent(location.hash.split("/").slice(2).join("/")) || plan?.focus || null;
       if (id && plan?.focus !== id) plan = { focus: id, text: "" };
       if (full || !document.activeElement?.matches("#plantext")) $("#view").innerHTML = V.planView(plan, { focus: id && map ? map.byId.get(id) : null, aiReady: aiReady(), writing: planWriting });
+    } else if (r === "notebook") {
+      $("#view").innerHTML = V.notebookView(nbook(), { aiReady: aiReady() });
+    } else if (r === "her") {
+      const id = decodeURIComponent(location.hash.split("/").slice(2).join("/"));
+      $("#view").innerHTML = V.herView(nbook().sources.find(s => s.id === id), { label: nbook().label, aiReady: aiReady(), busy: herBusy === id });
     } else if (r === "chat") {
       const id = decodeURIComponent(location.hash.split("/").slice(2).join("/"));
       const meal = events.find(e => e.id === id);
@@ -165,7 +170,8 @@ async function main() {
   let cardBusy = null;
   let note = null;
   let review = null;
-  let chatBusy = null;                                     // the thread waiting for a reply
+  let chatBusy = null;
+  let herBusy = null;                                      // the notebook entry being read or written up                                     // the thread waiting for a reply
   let plan = await store.getMeta("plan", null);            // plan it yourself (per device)
   if (plan?.busy) plan.busy = false;
   let planWriting = false;                                       // the Review session (cards fixed when it starts)                                         // the notebook's add sheet
@@ -311,7 +317,7 @@ async function main() {
     try {
       const cuisines = cuisinesFor();
       const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: cuisines[0] }) : null;
-      const req = C.ideasRequest({ stock, kit: state.kit, opts: withPantry(cookOpts), cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves), feedback: C.feedbackLines(events.filter(e => !state.undone.has(e.id))) });
+      const req = C.ideasRequest({ stock, kit: state.kit, opts: withPantry(cookOpts), cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves).concat(N.recipeLines(nbook().sources)), feedback: C.feedbackLines(events.filter(e => !state.undone.has(e.id))) });
       const r = await askChecked({ kind: "ideas", ...req, schema: C.IDEAS_SCHEMA, est: C.IDEAS_EST, maxTokens: 4000, effort: "low",
         check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts, map, allowBuy: C.allowsBuying(cookOpts, stock) }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
       session = { phase: null, opts: { ...cookOpts }, ideas: r.value, picked: 0, gbp: r.gbp, place };
@@ -472,16 +478,43 @@ async function main() {
         maxTokens: 3000, effort: "low", estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 2500 + text.length / 3, maxOut: 3000 }), kind: "notebook", record: (type, data) => commit([[type, data]]) });
       if (!note) return;
       note = { phase: "review", text, ...N.checkMoves(r.data, map, notVegetarian) };
+      if (!note.moves.length && note.recipe) note.recipeOnly = true;
     } catch (e) { if (!note) return; note = { phase: "paste", text }; toast.show(e instanceof AiUnavailable ? e.message : `Couldn't read it: ${e.message}`); }
     paintNote();
   }
   async function saveNote() {
     const n = note; if (!n) return;
     sheet.close();
-    const add = makeEvent("notebook.add", { title: n.title, text: n.text }, { device });
-    await store.addEvents([add]);
     const kept = n.moves.filter(m => m.keep);
-    await commit(kept.map(m => ["friend.move", { source: add.id, kind: m.kind, text: m.text, applies_to: m.applies_to, map_id: m.map_id }]), { undoText: `Kept ${kept.length} move${kept.length === 1 ? "" : "s"}` });
+    const [add] = await commit([["notebook.add", { title: n.title, text: n.text, ...(n.recipe ? { recipe: n.recipe } : {}) }]]);
+    if (kept.length) await commit(kept.map(m => ["friend.move", { source: add.id, kind: m.kind, text: m.text, applies_to: m.applies_to, map_id: m.map_id }]));
+    toast.show(n.recipe ? `Saved ${n.recipe.name}${kept.length ? ` and ${kept.length} move${kept.length === 1 ? "" : "s"}` : ""}` : `Kept ${kept.length} move${kept.length === 1 ? "" : "s"}`, () => commit([K.undo(add.id)]));
+    location.hash = `#/her/${add.id}`;
+  }
+  const herId = () => decodeURIComponent(location.hash.split("/").slice(2).join("/"));
+  async function readHer() {           // an older entry, read again for its recipe (D88)
+    const src = nbook().sources.find(s => s.id === herId()); if (!src?.text || !map) return;
+    herBusy = src.id; render();
+    try {
+      const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: N.NOTE_SYSTEM, content: [{ type: "text", text: N.noteText(src.text, L.mapLines(map)) }], schema: N.NOTE_SCHEMA,
+        maxTokens: 3000, effort: "low", estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 2500 + src.text.length / 3, maxOut: 3000 }), kind: "notebook", record: (type, data) => commit([[type, data]]) });
+      const rec = N.checkHerRecipe(r.data?.recipe, notVegetarian);
+      if (rec) await commit([["notebook.recipe", { source: src.id, recipe: rec }]], { undoText: `Kept as a recipe: ${rec.name}` });
+      else toast.show("That doesn't read as a recipe (no ingredients and method).");
+    } catch (e) { toast.show(e instanceof AiUnavailable ? e.message : `Couldn't read it: ${e.message}`); }
+    herBusy = null; render();
+  }
+  async function cookHer() {           // her recipe, written up her way (D88)
+    const src = nbook().sources.find(s => s.id === herId()); if (!src?.recipe) return;
+    const label = nbook().label, idea = { ...N.herIdea(src, label), herText: N.herText(src.recipe, label) };
+    session = { opts: { ...cookOpts, nights: 1 }, ideas: [idea], picked: 0, place };
+    location.hash = "#/cook";
+    await writeRecipe();
+  }
+  async function removeHer() {         // one undo of the entry; its moves go with it (D89)
+    const src = nbook().sources.find(s => s.id === herId()); if (!src) return;
+    location.hash = "#/notebook";
+    await commit([K.undo(src.id)], { undoText: `Removed ${src.recipe?.name || src.title}` });
   }
 
   // ---- choosing the recipe model (docs/16 step 3d) ----
@@ -640,6 +673,8 @@ async function main() {
       else if (d.count) await commit([K.setCount(place, pid, (it?.count || 0) + +d.count)], { undoText: `${p.name} → ${Math.max(0, (it?.count || 0) + +d.count)}` });
       else if (d.setCount) await commit([K.setCount(place, pid, +d.setCount)], { undoText: `${p.name} → out` });
       else if (d.move) await commit([K.moveItem(place, pid, d.move)], { undoText: `${p.name} moved` });
+      else if (d.usenow) await commit([["stock.flag", { place, product: pid, useNow: d.usenow === "1" }]], { undoText: d.usenow === "1" ? `${p.name}: use it soon` : `${p.name}: not urgent` });
+      else if (d.usebyClear) await commit([["stock.useby", { place, product: pid, date: null }]], { undoText: "Use-by cleared" });
       return;
     }
     // receipt review
@@ -715,6 +750,9 @@ async function main() {
     }
     // easy upkeep
     if (d.action === "noteadd") return openNote();
+    if (d.action === "cookher") return cookHer();
+    if (d.action === "readher") return readHer();
+    if (d.action === "removeher") return removeHer();
     if (d.action === "planwrite") return writeUpPlan();
     if (d.spices !== undefined && route() === "settings") return commit([["pantry.spices", { on: !C.cookPrefs(events).spices }]], { undoText: "Herbs and spices setting changed" });
     if (d.portion) { const pr = C.cookPrefs(events); return commit([["cook.portion", { size: d.portion, about: pr.about }]], { undoText: "Portion size changed" }); }
@@ -874,6 +912,7 @@ async function main() {
   app.addEventListener("change", async e => {
     const t = e.target;
     if (t.dataset.shopdone && t.checked) { const item = U.shoppingList(state, events, place).find(i => i.key === t.dataset.shopdone); return commit([["shop.done", { key: t.dataset.shopdone }]], { undoText: `Ticked off: ${item?.name || "item"}` }); }
+    if (t.id === "useby" && sheetFor?.kind === "item") { const p = state.products.get(sheetFor.pid); return commit([["stock.useby", { place, product: sheetFor.pid, date: t.value || null }]], { undoText: t.value ? `${p?.name}: use by ${new Date(t.value).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Use-by cleared" }); }
     if (t.id === "receiptfile" && t.files[0]) { const f = t.files[0]; t.value = ""; return scanReceipt(f); }
     if (t.id === "capgbp" && +t.value >= 1) { const v = Math.round(+t.value); if (v !== budget(events).cap) { await commit([["budget.set", { capGbp: v }]], { undoText: `AI cap set to £${v}` }); t.blur(); render(true); } return; }
     if (t.id === "place") { place = t.value; await store.setMeta("activePlace", place); render(false); }
