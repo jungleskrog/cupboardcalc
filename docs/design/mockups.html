@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CupboardCalc — screen mockups (Stage 0, step 2)</title>
+<!-- Mockups only: fake data, no scripts. System fonts so nothing is fetched (docs/09). -->
+<link rel="stylesheet" href="mockup-base.css">
+<style>/* phone-only extras live in mockup-base.css */</style></head><body>
+
+<header class="sheet">
+  <h1>CupboardCalc: screen mockups</h1>
+  <p>Stage 0, step 2: for the cook's approval before any code (docs/06, D18). Fake data. Light theme for planning and
+  shopping; a dark, high-contrast theme on the cooking screen, for big text at arm's length. Green means
+  "fine / go"; saffron means "time or attention"; red is used only for "out" and the AI cap.</p>
+</header>
+
+<div class="stage">
+
+<!-- 1 KITCHEN -->
+<figure><div class="phone">
+  <div class="status"><span>18:42</span><span>●●● 82%</span></div>
+  <div class="scroll">
+    <div class="top">
+      <div class="brand"><svg viewBox="0 0 20 20"><path d="M10 18V9" stroke="#2E6A49" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M10 10C10 5 6.5 3 3 3c0 4 2.5 7 7 7zM10 9c0-3.5 2.6-5.5 6.5-5.5 0 3.4-2.3 5.5-6.5 5.5z" fill="#4E8A66"/></svg>CupboardCalc</div>
+      <span class="pill">Home ▾</span>
+    </div>
+    <div class="glance">
+      <div class="spread"><b>4 things to check</b><span class="small quiet">20 sec</span></div>
+      <div class="small quiet" style="margin-top:3px">Fresh items past their usual life. Still there?</div>
+      <div class="chips"><span class="chip">Coriander · 8 d</span><span class="chip">Spinach · 6 d</span><span class="chip">Lasagna leftovers · 2</span><span class="chip">Lemons</span></div>
+    </div>
+    <h2 class="s">Fridge <em>12</em></h2>
+    <div class="loc">
+      <div class="item"><span>Halloumi<small class="soon">Use soon</small></span><span class="count">1</span></div>
+      <div class="item"><span>Feta</span><div class="lvl"><b></b><b></b><b class="e"></b></div></div>
+      <div class="item"><span>Greek yoghurt<small>1 kg tub</small></span><div class="lvl low"><b></b><b class="e"></b><b class="e"></b></div></div>
+      <div class="item"><span>Eggs</span><span class="count">6</span></div>
+      <div class="item"><span>Leeks</span><span class="count">2</span></div>
+    </div>
+    <h2 class="s">Cupboard <em>23</em></h2>
+    <div class="loc">
+      <div class="item"><span>Butter beans<small>tins</small></span><span class="count">3</span></div>
+      <div class="item"><span>Black garlic<small>new · tap for its card</small></span><div class="lvl"><b></b><b></b><b></b></div></div>
+      <div class="item"><span>Pomegranate molasses</span><div class="lvl"><b></b><b></b><b class="e"></b></div></div>
+    </div>
+    <h2 class="s" style="justify-content:flex-start;gap:6px">Freezer <em>7</em> · Side <em>3</em></h2>
+  </div>
+  <div class="fab">＋ Add · Receipt</div>
+  <div class="tabbar"><span class="on"><i></i>Kitchen</span><span><i></i>Cook</span><span><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>1 · Kitchen.</b> The home screen. Bars are levels (full / some / low), numbers are counts. Swipe an item for low / out / used. The check card shows only doubtful fresh items, never a full stock-take.</figcaption></figure>
+
+<!-- 2 RECEIPT QUESTION -->
+<figure><div class="phone">
+  <div class="status"><span>12:05</span><span>●●● 64%</span></div>
+  <div class="scroll">
+    <div class="spread small quiet" style="margin:6px 0 4px"><span>Aldi receipt · 9 Dec</span><span>Question 1 of 2</span></div>
+    <div class="progress"><i style="width:91%"></i></div>
+    <div class="small quiet" style="margin-bottom:14px">21 of 23 lines matched from your receipt dictionary.</div>
+    <div class="card">
+      <div class="field" style="margin-top:0">PRINTED ON THE RECEIPT</div>
+      <div class="receipt" style="margin-top:6px">SPCY BEAN SPRL &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 1.29 A</div>
+      <div class="field">WHAT IS IT?</div>
+      <div class="opt"><span class="pill on">Spicy bean burgers</span><span class="pill">Bean spirals (pasta)</span><span class="pill">Something else…</span></div>
+      <div class="field">WHERE DOES IT LIVE?</div>
+      <div class="opt"><span class="pill">Fridge</span><span class="pill on">Freezer</span><span class="pill">Cupboard</span><span class="pill">Side</span></div>
+      <div class="field">HOW MANY IN A PACK?</div>
+      <div class="row" style="margin-top:6px"><div class="step"><span>−</span><b>4</b><span>+</span></div><span class="small quiet">counted, not a level</span></div>
+      <div class="field">VEGETARIAN?</div>
+      <div class="opt"><span class="pill on">Yes</span><span class="pill">Check each time</span><span class="pill">Not food: ignore always</span></div>
+    </div>
+    <div class="small quiet" style="margin:12px 2px">Remembered for next time: this line won't be asked again.</div>
+    <div class="btn">Save and next</div>
+  </div>
+  <div class="tabbar"><span class="on"><i></i>Kitchen</span><span><i></i>Cook</span><span><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>2 · A receipt question.</b> Only unknown lines ask, one card each, with CupboardCalc's best guess already picked. The answer goes in the receipt dictionary for good.</figcaption></figure>
+
+<!-- 3 COOK -->
+<figure><div class="phone">
+  <div class="status"><span>18:50</span><span>●●● 80%</span></div>
+  <div class="scroll">
+    <div class="top"><h1 class="t" style="margin:0">Cook</h1><span class="pill">Home ▾</span></div>
+    <div class="btn" style="padding:20px;font-size:18px;border-radius:20px">Make me a meal</div>
+    <div class="small quiet" style="margin:8px 2px 0">Next in the rotation: <b style="color:var(--ink)">Levantine</b>, last cooked 5 weeks ago. Using the halloumi and spinach first.</div>
+    <h2 class="s">This time</h2>
+    <div class="toggles"><span class="pill on">Quick</span><span class="pill">Light</span><span class="pill on">High protein</span><span class="pill">Use it soon ✓</span></div>
+    <h2 class="s">Cheap ↔ rich</h2>
+    <div class="seg"><span>Cheap</span><span class="on">Normal</span><span>Rich</span></div>
+    <h2 class="s">People · nights</h2>
+    <div class="spread"><div><div class="step"><span>−</span><b>1</b><span>+</span></div><div class="small quiet" style="margin-top:4px">people</div></div>
+      <div><div class="seg" style="width:236px;white-space:nowrap"><span>1</span><span>2</span><span>3</span><span class="on" style="flex:2">CupboardCalc picks</span></div><div class="small quiet" style="margin-top:4px">nights</div></div></div>
+    <h2 class="s">Anything else</h2>
+    <div class="input quiet">e.g. "Korean", "use the black garlic", "a lasagna like hers"</div>
+    <h2 class="s">Or</h2>
+    <div class="row" style="gap:8px"><div class="btn ghost" style="flex:1;padding:12px;font-size:14.5px">I'll plan it</div><div class="btn ghost" style="flex:1;padding:12px;font-size:14.5px">Cook again</div></div>
+  </div>
+  <div class="tabbar"><span><i></i>Kitchen</span><span class="on"><i></i>Cook</span><span><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>3 · Cook.</b> One big button. The options are optional. "I'll plan it" is coaching (level 3, Freestyle); "Cook again" works with the AI off.</figcaption></figure>
+
+<!-- 4 THREE IDEAS -->
+<figure><div class="phone">
+  <div class="status"><span>18:51</span><span>●●● 80%</span></div>
+  <div class="scroll ideas-list">
+    <div class="small quiet" style="margin:6px 0 2px">‹ Cook</div>
+    <h1 class="t">Three ideas</h1>
+    <div class="small quiet" style="margin-bottom:12px">From what's at Home · quick · high protein</div>
+    <div class="idea pick"><div class="cu">Levantine · 25 min · 1 night</div><h3>Charred halloumi, butter beans &amp; spinach with molasses dressing</h3>
+      <div class="small quiet">Uses halloumi (soon), spinach (soon), butter beans, pomegranate molasses.</div>
+      <span class="lesson">Lesson · acid brightens</span></div>
+    <div class="idea"><div class="cu">Korean · 30 min · 2 nights</div><h3>Black garlic &amp; leek fried rice with jammy eggs</h3>
+      <span class="lesson">Lesson · day-old rice fries</span></div>
+    <div class="idea"><div class="cu">Italian · 28 min · 1 night</div><h3>Leek &amp; feta frittata, lemony yoghurt</h3>
+      <span class="lesson">Lesson · template: frittata</span></div>
+    <div class="row small quiet" style="justify-content:space-between;margin:6px 2px 12px"><span>None of these? Three more</span><span>≈ 0.1p</span></div>
+    <div class="btn">Cook the first one</div>
+  </div>
+  <div class="tabbar"><span><i></i>Kitchen</span><span class="on"><i></i>Cook</span><span><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>4 · Three ideas.</b> Short and cheap. The full recipe is written only for the one picked. Each idea says what it uses up and what it teaches.</figcaption></figure>
+
+<!-- 5 COOKING (dark) -->
+<figure><div class="phone dark">
+  <div class="status"><span>19:07</span><span>●●● 78%</span></div>
+  <div class="scroll">
+    <div class="spread small quiet" style="margin:4px 0 8px"><span>Step 4 of 9 · 12 min left</span><span>Screen stays on</span></div>
+    <div class="tl">
+      <div class="lane" style="top:0;background:var(--rule)"></div><div class="bar" style="top:0;left:0;width:38%;background:#7CC79A">beans</div><div class="bar" style="top:0;left:40%;width:30%;background:#7CC79A;opacity:.5">dressing</div>
+      <div class="lane" style="top:22px;background:var(--rule)"></div><div class="bar" style="top:22px;left:22%;width:40%;background:#F1B843">halloumi in pan</div>
+      <div class="lane" style="top:44px;background:var(--rule)"></div><div class="bar" style="top:44px;left:55%;width:25%;background:#9fb6a5">kettle · flatbread</div>
+      <div class="now" style="left:46%"></div>
+    </div>
+    <div class="timers"><div class="timer"><b>3:42</b><small>Beans simmer</small></div><div class="timer"><b>1:10</b><small>Halloumi · flip</small></div></div>
+    <div class="cue"><span>Put the kettle on: needed in 4 min</span><span>Done</span></div>
+    <div class="stepbig">Lay the halloumi in the <em>dry</em> pan on a <em>high flame</em>. Don't touch it until it lifts off on its own.</div>
+    <div class="why"><b>Why?</b> Browning is flavour. Halloumi sticks until its crust forms, then releases. Moving it early tears the crust.</div>
+    <div class="flash"><b>While it simmers:</b> a dressing is 3 parts oil to __ part acid? <span class="quiet">· skip</span></div>
+    <div class="nav2"><div class="btn ghost">‹ Back</div><div class="btn">Next step</div></div>
+  </div>
+</div>
+<figcaption><b>5 · Cooking.</b> Dark and large. Lanes across the top show what runs in parallel; timers keep counting across steps; cues arrive at the right moment. <i>Why?</i> is short and only on steps that teach. A flashcard is offered while a timer runs.</figcaption></figure>
+
+<!-- 6 TASTE CHECKPOINT (dark) -->
+<figure><div class="phone dark">
+  <div class="status"><span>19:15</span><span>●●● 77%</span></div>
+  <div class="scroll">
+    <div class="spread small quiet" style="margin:4px 0 14px"><span>Step 7 of 9</span><span>Lesson · acid brightens</span></div>
+    <div class="small" style="color:var(--leaf);font-weight:700;letter-spacing:.06em;text-transform:uppercase">Taste checkpoint</div>
+    <div class="stepbig" style="margin-top:6px">Taste a spoon of the beans. Now stir in <em>half the lemon</em> and taste again.</div>
+    <div class="taste"><b>What changed?</b><div class="opt" style="margin-top:9px"><span class="pill">Saltier</span><span class="pill on">Brighter, lighter</span><span class="pill">Sweeter</span><span class="pill">Not much</span></div>
+      <div style="margin-top:10px;color:var(--quiet)">That's acid: it lifts rich, earthy food. If it still tastes flat, the next thing to try is salt.</div></div>
+    <h2 class="s" style="margin-top:20px">Your friend's notebook</h2>
+    <div class="card small" style="line-height:1.45">"Always finish beans with something sharp, lemon or a splash of vinegar." <span class="friend">her rule</span></div>
+    <div class="nav2"><div class="btn ghost">‹ Back</div><div class="btn">Next step</div></div>
+  </div>
+</div>
+<figcaption><b>6 · Taste checkpoint.</b> Before and after, on purpose: the habit that builds a palate. The friend's tips appear beside the steps they apply to.</figcaption></figure>
+
+<!-- 7 FINISH -->
+<figure><div class="phone">
+  <div class="status"><span>19:40</span><span>●●● 74%</span></div>
+  <div class="scroll">
+    <h1 class="t" style="margin-top:6px">Done. How was it?</h1>
+    <div class="stars">★★★★☆</div>
+    <div class="input quiet" style="margin-top:8px">What would you change? (optional)</div>
+    <div class="card small" style="margin-top:8px;line-height:1.45"><b>"A bit heavy"</b> → richness wants acid or something fresh. Next time: more lemon, or herbs at the end. <span class="quiet">Added to your journal.</span></div>
+    <h2 class="s">What you used <em>tap to change</em></h2>
+    <div class="loc">
+      <div class="used"><span>Halloumi</span><span class="arrow">1 → <b>0</b></span></div>
+      <div class="used"><span>Butter beans</span><span class="arrow">3 → <b>2</b></span></div>
+      <div class="used"><span>Spinach</span><span class="arrow">some → <b>out</b></span></div>
+      <div class="used"><span>Lemons</span><span class="arrow">2 → <b>1</b></span></div>
+      <div class="used"><span>Pomegranate molasses</span><span class="arrow">some → <b>some</b></span></div>
+    </div>
+    <div class="btn">Update the kitchen</div>
+    <div class="small quiet" style="text-align:center;margin-top:9px">Acid brightens · shown → named after one more meal</div>
+  </div>
+  <div class="tabbar"><span><i></i>Kitchen</span><span class="on"><i></i>Cook</span><span><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>7 · Finish.</b> Twenty seconds: stars, an optional line (answered with the idea behind it), then one tap to take stock off, amounts pre-filled.</figcaption></figure>
+
+<!-- 8 I COOKED -->
+<figure><div class="phone">
+  <div class="status"><span>21:03</span><span>●●● 60%</span></div>
+  <div class="scroll" style="opacity:.55">
+    <div class="top"><div class="brand">CupboardCalc</div><span class="pill">Home ▾</span></div>
+    <div class="loc"><div class="item"><span>Halloumi</span><span class="count">1</span></div><div class="item"><span>Feta</span></div><div class="item"><span>Eggs</span><span class="count">6</span></div></div>
+  </div>
+  <div class="sheet-bg"></div>
+  <div class="sheetup">
+    <div class="grab"></div>
+    <h1 class="t" style="font-size:22px">I cooked…</h1>
+    <div class="input" style="background:var(--card)">pasta with the mushrooms, 2 eggs and a load of the feta</div>
+    <h2 class="s">CupboardCalc thinks you used <em>tick or fix</em></h2>
+    <div class="diff"><span>Pasta</span><span class="arrow">some → <b>some</b></span><span class="ok">✓</span></div>
+    <div class="diff"><span>Mushrooms</span><span class="arrow">some → <b>out</b></span><span class="ok">✓</span></div>
+    <div class="diff"><span>Eggs</span><span class="arrow">6 → <b>4</b></span><span class="ok">✓</span></div>
+    <div class="diff"><span>Feta</span><span class="arrow">some → <b>low?</b></span><span class="ok ask">?</span></div>
+    <div class="small quiet" style="margin:10px 0 12px">Logged as an Italian meal, so the rotation knows.</div>
+    <div class="btn">Confirm</div>
+  </div>
+</div>
+<figcaption><b>8 · "I cooked…"</b> For meals made without CupboardCalc. Type or dictate one line; check the proposed changes; one tap. Uncertain guesses are marked "?".</figcaption></figure>
+
+<!-- 9 MAP -->
+<figure><div class="phone">
+  <div class="status"><span>10:20</span><span>●●● 91%</span></div>
+  <div class="scroll">
+    <div class="top"><h1 class="t" style="margin:0">Map</h1><span class="pill">Templates ▾</span></div>
+    <div class="card">
+      <div class="spread"><b style="font-family:var(--serif);font-size:19px">Lasagna &amp; gratins</b><span class="friend">her favourite</span></div>
+      <div class="lvlrow" style="margin:6px 0 2px"><div class="dots"><i class="f"></i><i class="f"></i><i></i></div>Named: cooked 3 times. One plan of your own to make it yours.</div>
+    </div>
+    <h2 class="s">The slots <em>what has filled them</em></h2>
+    <div class="slots">
+      <div class="slot"><span class="k">Sheets</span><span class="v">Fresh pasta · <s>courgette ribbons</s></span></div>
+      <div class="slot"><span class="k">Wet sauce</span><span class="v">Tomato &amp; lentil ragù · roast squash purée</span></div>
+      <div class="slot"><span class="k">Creamy</span><span class="v">Béchamel · ricotta &amp; lemon <span class="friend">hers</span></span></div>
+      <div class="slot"><span class="k">Filling</span><span class="v">Spinach &amp; mushroom · <s>leek &amp; blue cheese</s></span></div>
+      <div class="slot"><span class="k">Top</span><span class="v">Veggie hard cheese · breadcrumbs &amp; sage</span></div>
+      <div class="slot"><span class="k">Oven</span><span class="v">180 °C fan, 35–40 min, rest 10</span></div>
+    </div>
+    <div class="small quiet" style="margin:10px 2px">Grey = suggested, not cooked yet. Swap one slot and it's a new lasagna.</div>
+    <div class="btn ghost">Plan my own lasagna</div>
+  </div>
+  <div class="tabbar"><span><i></i>Kitchen</span><span><i></i>Cook</span><span class="on"><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>9 · The map: a template.</b> A lasagna as slots, with everything that has filled each one. Dots show the level: shown, named, yours.</figcaption></figure>
+
+<!-- 10 CAP -->
+<figure><div class="phone">
+  <div class="status"><span>18:30</span><span>●●● 88%</span></div>
+  <div class="scroll">
+    <div class="top"><h1 class="t" style="margin:0">Cook</h1><span class="pill">Home ▾</span></div>
+    <div class="banner"><span><b>AI paused until 1 January.</b> This month's £5 is used. Everything else works as normal: your kitchen, timers, saved recipes and flashcards.</span></div>
+    <div class="btn" style="padding:20px;font-size:18px;border-radius:20px;opacity:.35">Make me a meal</div>
+    <h2 class="s">Cook again <em>checked against your stock</em></h2>
+    <div class="idea"><div class="cu">Levantine · you have everything</div><h3 style="font-size:17px">Charred halloumi, butter beans &amp; spinach</h3></div>
+    <div class="idea"><div class="cu">Italian · missing: ricotta</div><h3 style="font-size:17px">Squash &amp; sage lasagna</h3></div>
+    <div class="idea"><div class="cu">Korean · you have everything</div><h3 style="font-size:17px">Black garlic fried rice</h3></div>
+    <div class="small quiet" style="margin-top:6px">This month: £5.00 of £5.00 · Settings › Budget</div>
+  </div>
+  <div class="tabbar"><span><i></i>Kitchen</span><span class="on"><i></i>Cook</span><span><i></i>Map</span><span><i></i>Journal</span><span><i></i>Settings</span></div>
+</div>
+<figcaption><b>10 · At the £5 cap.</b> A clear notice with the date it comes back; the AI button is greyed; saved recipes come forward (docs/10).</figcaption></figure>
+
+</div></body></html>

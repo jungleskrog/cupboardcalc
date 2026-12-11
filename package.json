@@ -1,0 +1,11 @@
+{
+  "name": "cupboardcalc",
+  "private": true,
+  "type": "module",
+  "description": "CupboardCalc: a personal kitchen app. Plain JavaScript modules, no build step, no runtime dependencies.",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node tools/browser-test.mjs"
+  }
+}

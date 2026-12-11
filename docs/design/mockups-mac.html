@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CupboardCalc — Mac mockups (Stage 0, step 2)</title>
+<!-- Mockups only: fake data, no scripts. Shared tokens and parts come from mockup-base.css. -->
+<link rel="stylesheet" href="mockup-base.css">
+<style>
+.mstage{display:flex;flex-direction:column;align-items:center;gap:22px;padding:26px 20px 50px}
+.win{width:1280px;height:800px;border-radius:12px;overflow:hidden;background:var(--bg);color:var(--ink);
+  box-shadow:0 0 0 1px rgba(0,0,0,.18),0 24px 50px rgba(0,0,0,.28);display:flex;flex-direction:column}
+.titlebar{height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:#E9E5DB;border-bottom:1px solid #D6D1C4;font-size:13px;color:#4B524B}
+.dark .titlebar{background:#1A1E1B;border-color:#2C332D;color:#A1AAA0}
+.lights{display:flex;gap:8px;margin-right:10px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.titlebar .ttl{flex:1;text-align:center;margin-right:70px}
+.titlebar .menu{font-weight:700;letter-spacing:1px}
+.body{flex:1;display:flex;min-height:0}
+.side{width:216px;flex:none;border-right:1px solid var(--rule);padding:16px 14px;display:flex;flex-direction:column;gap:4px;background:color-mix(in srgb,var(--bg) 70%,var(--card))}
+.side .brand{margin:0 6px 12px}
+.side .pill{margin:0 0 14px;justify-content:space-between}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:14.5px;color:var(--quiet)}
+.nav i{width:18px;height:18px;border-radius:6px;border:1.6px solid currentColor;display:block}
+.nav.on{background:var(--leaf-soft);color:var(--leaf);font-weight:600}
+.side .grow{flex:1}
+.budget{font-size:12px;color:var(--quiet);padding:10px}
+.main{flex:1;min-width:0;padding:22px 28px;overflow:hidden}
+.mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mhead h1{font-family:var(--serif);font-weight:600;font-size:28px;margin:0}
+.search{border:1px solid var(--rule);background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--faint);width:260px}
+.cols4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.colh{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--quiet);margin:0 4px 8px;display:flex;justify-content:space-between}
+.colh em{font-style:normal;color:var(--leaf)}
+.drop{border:2px dashed color-mix(in srgb,var(--leaf) 45%,transparent);border-radius:16px;padding:14px;text-align:center;font-size:13.5px;color:var(--quiet);background:var(--leaf-soft)}
+.kbd{display:inline-block;border:1px solid var(--rule);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:11.5px;font-family:var(--ui);background:var(--card);color:var(--quiet)}
+table.rt{width:100%;border-collapse:collapse;font-size:14px}
+table.rt th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--quiet);text-align:left;font-weight:600;padding:8px 10px;border-bottom:1px solid var(--rule)}
+table.rt td{padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:middle}
+table.rt tr.ask td{background:var(--saffron-soft)}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;color:#4a463d}
+.grid2{display:grid;grid-template-columns:360px 1fr;gap:26px;height:100%}
+.grid3c{display:grid;grid-template-columns:250px 1fr 270px;gap:22px;height:100%}
+.stepsl{display:flex;flex-direction:column;gap:6px}
+.sl{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:12px;font-size:13.5px;color:var(--quiet);line-height:1.35}
+.sl b{min-width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:11px}
+.sl.done{opacity:.55}.sl.done b{background:var(--leaf-2);border-color:var(--leaf-2);color:#0f1a13}
+.sl.now{background:var(--card);border:1px solid var(--leaf);color:var(--ink)}.sl.now b{border-color:var(--leaf);color:var(--leaf)}
+.gantt{position:relative;height:96px;margin:0 0 18px;border-bottom:1px solid var(--rule)}
+.gantt .lab{position:absolute;left:0;font-size:12px;color:var(--quiet);width:110px}
+.gantt .trk{position:absolute;left:120px;right:0;height:16px;border-radius:8px;background:var(--rule)}
+.gantt .bar{position:absolute;height:16px;border-radius:8px;font-size:10.5px;font-weight:700;color:#0f1a13;padding:0 8px;line-height:16px;white-space:nowrap;overflow:hidden}
+.gantt .tick{position:absolute;bottom:-18px;font-size:10.5px;color:var(--faint)}
+.gantt .nowl{position:absolute;top:-6px;bottom:0;width:2px;background:var(--ink)}
+.bigstep{font-size:30px;line-height:1.3;font-weight:500;margin:6px 0 16px}
+.bigstep em{font-style:normal;color:var(--leaf)}
+.timer.big b{font-size:34px}
+.ideas3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.recipe-prev{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.ing{display:flex;justify-content:space-between;font-size:13.5px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.ing:last-child{border-bottom:0}
+.ing span:last-child{color:var(--quiet)}
+.ing .buy{color:var(--saffron);font-weight:600}
+.maplist{display:flex;flex-direction:column;gap:2px}
+.mi{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;font-size:13.5px}
+.mi.on{background:var(--card);border:1px solid var(--rule);font-weight:600}
+.slots3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot3{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:12px 13px;min-height:108px}
+.slot3 .k{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--leaf)}
+.slot3 ul{margin:7px 0 0;padding-left:16px;font-size:13.5px;line-height:1.5}
+.slot3 li.s{color:var(--quiet)}
+.cap{font-size:13px;color:#4B524B;max-width:1280px;width:100%;line-height:1.45}
+.cap b{color:#1D221E}
+</style></head><body>
+
+<header class="sheet">
+  <h1>CupboardCalc on the Mac: mockups</h1>
+  <p>The same app, installed from Chrome as its own window (no tabs or address bar). The phone's bottom tabs become a
+  sidebar, and the wide screen shows more at once: all four storage places side by side, the whole receipt as one
+  table, the recipe's full time line while cooking. Same colours and parts as the phone (docs/13). Fake data.</p>
+</header>
+
+<div class="mstage">
+
+<!-- M1 KITCHEN -->
+<div class="win"><div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">CupboardCalc</span><span class="menu">⋮</span></div>
+<div class="body">
+  <aside class="side">
+    <div class="brand"><svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 18V9" stroke="#2E6A49" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M10 10C10 5 6.5 3 3 3c0 4 2.5 7 7 7zM10 9c0-3.5 2.6-5.5 6.5-5.5 0 3.4-2.3 5.5-6.5 5.5z" fill="#4E8A66"/></svg>CupboardCalc</div>
+    <span class="pill">Home <span>▾</span></span>
+    <div class="nav on"><i></i>Kitchen</div><div class="nav"><i></i>Cook</div><div class="nav"><i></i>Map</div><div class="nav"><i></i>Journal</div>
+    <div class="grow"></div>
+    <div class="nav"><i></i>Settings</div>
+    <div class="budget"><span style="color:var(--leaf)">● Synced with iPhone · just now</span><br><br>AI this month: £1.42 of £5<div class="progress"><i style="width:28%"></i></div></div>
+  </aside>
+  <main class="main">
+    <div class="mhead"><h1>Kitchen</h1><div class="row"><div class="search">Search the kitchen…  <span class="kbd">⌘K</span></div><div class="btn" style="padding:9px 16px;font-size:14px">＋ Add</div></div></div>
+    <div class="row" style="gap:14px;margin-bottom:18px;align-items:stretch">
+      <div class="glance" style="flex:1"><div class="spread"><b>4 things to check</b><span class="small quiet">20 sec</span></div>
+        <div class="chips"><span class="chip">Coriander · 8 d</span><span class="chip">Spinach · 6 d</span><span class="chip">Lasagna leftovers · 2</span><span class="chip">Lemons</span></div></div>
+      <div class="drop" style="width:330px;display:flex;flex-direction:column;justify-content:center"><b style="color:var(--leaf)">Drop a receipt photo here</b>or AirDrop it from the phone</div>
+    </div>
+    <div class="cols4">
+      <div><div class="colh">Fridge <em>12</em></div><div class="loc">
+        <div class="item"><span>Halloumi<small class="soon">Use soon</small></span><span class="count">1</span></div>
+        <div class="item"><span>Feta</span><div class="lvl"><b></b><b></b><b class="e"></b></div></div>
+        <div class="item"><span>Greek yoghurt</span><div class="lvl low"><b></b><b class="e"></b><b class="e"></b></div></div>
+        <div class="item"><span>Eggs</span><span class="count">6</span></div>
+        <div class="item"><span>Leeks</span><span class="count">2</span></div>
+        <div class="item"><span>Spinach<small class="soon">Use soon</small></span><div class="lvl"><b></b><b class="e"></b><b class="e"></b></div></div>
+        <div class="item"><span>Lemons</span><span class="count">2</span></div></div></div>
+      <div><div class="colh">Freezer <em>7</em></div><div class="loc">
+        <div class="item"><span>Spicy bean burgers</span><span class="count">4</span></div>
+        <div class="item"><span>Peas</span><div class="lvl"><b></b><b></b><b class="e"></b></div></div>
+        <div class="item"><span>Puff pastry</span><span class="count">1</span></div>
+        <div class="item"><span>Edamame</span><div class="lvl"><b></b><b></b><b></b></div></div>
+        <div class="item"><span>Gyoza (veg)</span><span class="count">12</span></div></div></div>
+      <div><div class="colh">Cupboard <em>23</em></div><div class="loc">
+        <div class="item"><span>Butter beans</span><span class="count">3</span></div>
+        <div class="item"><span>Black garlic<small>new · its card</small></span><div class="lvl"><b></b><b></b><b></b></div></div>
+        <div class="item"><span>Pomegranate molasses</span><div class="lvl"><b></b><b></b><b class="e"></b></div></div>
+        <div class="item"><span>Basmati rice</span><div class="lvl"><b></b><b></b><b class="e"></b></div></div>
+        <div class="item"><span>Red lentils</span><div class="lvl low"><b></b><b class="e"></b><b class="e"></b></div></div>
+        <div class="item"><span>Tahini</span><div class="lvl"><b></b><b></b><b></b></div></div>
+        <div class="item quiet small"><span>+ 17 more · always-there 14</span></div></div></div>
+      <div><div class="colh">Side <em>3</em></div><div class="loc">
+        <div class="item"><span>Sourdough</span><div class="lvl"><b></b><b class="e"></b><b class="e"></b></div></div>
+        <div class="item"><span>Bananas</span><span class="count">3</span></div>
+        <div class="item"><span>Onions</span><span class="count">4</span></div></div>
+        <div class="colh" style="margin-top:16px">Shopping list <em>5</em></div><div class="loc">
+        <div class="item small"><span>Red lentils · low</span></div><div class="item small"><span>Ricotta · for a lasagna</span></div><div class="item small"><span style="color:var(--leaf)">Try: sumac</span></div></div></div>
+    </div>
+  </main>
+</div></div>
+<p class="cap"><b>M1 · Kitchen.</b> All four places side by side, with the shopping list under the side. Drop a receipt photo onto the window (or AirDrop it from the phone). ⌘K finds any item; on the Mac, right-click does what a swipe does on the phone. The AI budget sits quietly at the foot of the sidebar.</p>
+
+<!-- M2 RECEIPT -->
+<div class="win"><div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">CupboardCalc</span><span class="menu">⋮</span></div>
+<div class="body">
+  <aside class="side">
+    <div class="brand">CupboardCalc</div><span class="pill">Home <span>▾</span></span>
+    <div class="nav on"><i></i>Kitchen</div><div class="nav"><i></i>Cook</div><div class="nav"><i></i>Map</div><div class="nav"><i></i>Journal</div>
+    <div class="grow"></div><div class="nav"><i></i>Settings</div><div class="budget" style="color:var(--leaf)">● Synced · just now</div>
+  </aside>
+  <main class="main">
+    <div class="mhead"><h1>Aldi receipt · 9 Dec</h1><span class="small quiet">21 of 23 lines matched · 2 to answer · ≈ 0.1p</span></div>
+    <div class="grid2" style="grid-template-columns:1fr 380px">
+      <div class="card" style="padding:4px 6px;overflow:hidden">
+        <table class="rt">
+          <tr><th>Printed</th><th>Is</th><th>Goes to</th><th>Adds</th></tr>
+          <tr><td class="mono">HALLOUMI 225G</td><td>Halloumi</td><td>Fridge</td><td><span class="count">+1</span></td></tr>
+          <tr><td class="mono">BUTTER BEANS</td><td>Butter beans</td><td>Cupboard</td><td><span class="count">+2</span></td></tr>
+          <tr class="ask"><td class="mono">SPCY BEAN SPRL</td><td><b>Spicy bean burgers?</b></td><td>Freezer</td><td><span class="count">+4</span></td></tr>
+          <tr><td class="mono">BABY SPINACH</td><td>Spinach</td><td>Fridge</td><td>full</td></tr>
+          <tr><td class="mono">LEMONS 4PK</td><td>Lemons</td><td>Fridge</td><td><span class="count">+4</span></td></tr>
+          <tr class="ask"><td class="mono">SPEC SEL BLK GRLC</td><td><b>?</b></td><td>—</td><td>—</td></tr>
+          <tr><td class="mono">GREEK STYLE YOG</td><td>Greek yoghurt</td><td>Fridge</td><td>full</td></tr>
+          <tr><td class="mono">BAG FOR LIFE</td><td class="quiet">ignored always</td><td></td><td></td></tr>
+          <tr><td class="mono quiet">+ 15 more matched lines</td><td></td><td></td><td></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <div class="field" style="margin-top:0">QUESTION 2 OF 2</div>
+        <div class="receipt" style="margin-top:6px">SPEC SEL BLK GRLC &nbsp;&nbsp; 1.99 A</div>
+        <div class="field">WHAT IS IT?</div>
+        <div class="opt"><span class="pill on">Black garlic (Specially Selected)</span><span class="pill">Something else…</span></div>
+        <div class="field">WHERE DOES IT LIVE?</div>
+        <div class="opt"><span class="pill">Fridge</span><span class="pill">Freezer</span><span class="pill on">Cupboard</span><span class="pill">Side</span></div>
+        <div class="field">AMOUNT</div>
+        <div class="opt"><span class="pill on">Level</span><span class="pill">Count</span></div>
+        <div class="field">VEGETARIAN?</div>
+        <div class="opt"><span class="pill on">Yes</span><span class="pill">Check each time</span></div>
+        <div class="small quiet" style="margin:14px 0">New to your kitchen: CupboardCalc will write its ingredient card.</div>
+        <div class="btn">Save · add all 23 <span class="kbd" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">↩</span></div>
+      </div>
+    </div>
+  </main>
+</div></div>
+<p class="cap"><b>M2 · A receipt on the Mac.</b> The whole receipt as one table, so it can be checked at a glance; unknown lines are highlighted and answered in the panel. Return saves.</p>
+
+<!-- M3 COOK -->
+<div class="win"><div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">CupboardCalc</span><span class="menu">⋮</span></div>
+<div class="body">
+  <aside class="side">
+    <div class="brand">CupboardCalc</div><span class="pill">Home <span>▾</span></span>
+    <div class="nav"><i></i>Kitchen</div><div class="nav on"><i></i>Cook</div><div class="nav"><i></i>Map</div><div class="nav"><i></i>Journal</div>
+    <div class="grow"></div><div class="nav"><i></i>Settings</div><div class="budget" style="color:var(--leaf)">● Synced · just now</div>
+  </aside>
+  <main class="main">
+    <div class="grid2">
+      <div>
+        <h1 class="t" style="font-size:28px;margin-bottom:12px">Cook</h1>
+        <div class="btn" style="padding:18px;font-size:17px;border-radius:18px">Make me a meal</div>
+        <div class="small quiet" style="margin:8px 2px 0">Next in the rotation: <b style="color:var(--ink)">Levantine</b>, last cooked 5 weeks ago.</div>
+        <h2 class="s">This time</h2>
+        <div class="toggles"><span class="pill on">Quick</span><span class="pill">Light</span><span class="pill on">High protein</span><span class="pill">Use it soon ✓</span></div>
+        <h2 class="s">Cheap ↔ rich</h2><div class="seg"><span>Cheap</span><span class="on">Normal</span><span>Rich</span></div>
+        <h2 class="s">People · nights</h2>
+        <div class="spread"><div class="step"><span>−</span><b>1</b><span>+</span></div><div class="seg" style="width:230px;white-space:nowrap"><span>1</span><span>2</span><span>3</span><span class="on" style="flex:2">CupboardCalc picks</span></div></div>
+        <h2 class="s">Anything else</h2><div class="input quiet">e.g. "Korean", "use the black garlic"</div>
+        <div class="row" style="gap:8px;margin-top:14px"><div class="btn ghost" style="flex:1;padding:11px;font-size:14px">I'll plan it</div><div class="btn ghost" style="flex:1;padding:11px;font-size:14px">Cook again</div></div>
+      </div>
+      <div>
+        <div class="spread" style="margin:8px 0 12px"><b style="font-size:15px">Three ideas</b><span class="small quiet">None of these? Three more · ≈ 0.1p</span></div>
+        <div class="ideas3">
+          <div class="idea pick"><div class="cu">Levantine · 25 min · 1 night</div><h3>Charred halloumi, butter beans &amp; spinach</h3><span class="lesson">Lesson · acid brightens</span></div>
+          <div class="idea"><div class="cu">Korean · 30 min · 2 nights</div><h3>Black garlic &amp; leek fried rice, jammy eggs</h3><span class="lesson">Lesson · day-old rice fries</span></div>
+          <div class="idea"><div class="cu">Italian · 28 min · 1 night</div><h3>Leek &amp; feta frittata, lemony yoghurt</h3><span class="lesson">Lesson · template: frittata</span></div>
+        </div>
+        <div class="recipe-prev">
+          <div class="card"><b>You'll use</b>
+            <div class="ing"><span>Halloumi</span><span>1 block (all)</span></div>
+            <div class="ing"><span>Butter beans</span><span>1 tin</span></div>
+            <div class="ing"><span>Spinach</span><span>the rest</span></div>
+            <div class="ing"><span>Lemon</span><span>1</span></div>
+            <div class="ing"><span>Pomegranate molasses</span><span>1 tbsp</span></div>
+            <div class="ing"><span>Flatbread</span><span class="buy">not in stock: skip or buy</span></div></div>
+          <div class="card"><b>How it runs</b>
+            <div class="gantt" style="height:84px;margin-top:12px;border:0">
+              <div class="trk" style="top:0;left:0"></div><div class="bar" style="top:0;left:0;width:60%;background:#7FB896">beans simmer</div>
+              <div class="trk" style="top:26px;left:0"></div><div class="bar" style="top:26px;left:35%;width:40%;background:#F1B843">halloumi</div>
+              <div class="trk" style="top:52px;left:0"></div><div class="bar" style="top:52px;left:70%;width:30%;background:#A9C2B0">dress · serve</div>
+            </div>
+            <div class="small quiet">25 min, 3 jobs at once at the busiest point. Fan oven not needed; gas hob, two rings.</div></div>
+        </div>
+        <div class="btn" style="margin-top:16px">Start cooking</div>
+      </div>
+    </div>
+  </main>
+</div></div>
+<p class="cap"><b>M3 · Cook.</b> Options on the left, ideas on the right, and for the picked idea a preview of what it uses and how the jobs overlap, before committing.</p>
+
+<!-- M4 COOKING (dark) -->
+<div class="win dark"><div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">CupboardCalc · cooking</span><span class="menu">⋮</span></div>
+<div class="body">
+  <main class="main" style="padding:18px 26px">
+    <div class="spread" style="margin-bottom:10px"><b style="font-family:var(--serif);font-size:20px">Charred halloumi, butter beans &amp; spinach</b><span class="small quiet">Step 4 of 9 · 12 min left · <span class="kbd">space</span> next · <span class="kbd">esc</span> leave</span></div>
+    <div class="gantt">
+      <div class="lab" style="top:0">Beans</div><div class="trk" style="top:0"></div><div class="bar" style="top:0;left:120px;width:430px;background:#7CC79A">soften shallot · beans simmer 8 min</div>
+      <div class="lab" style="top:28px">Halloumi</div><div class="trk" style="top:28px"></div><div class="bar" style="top:28px;left:420px;width:300px;background:#F1B843">dry pan · high flame · flip</div>
+      <div class="lab" style="top:56px">Finish</div><div class="trk" style="top:56px"></div><div class="bar" style="top:56px;left:740px;width:330px;background:#9fb6a5">kettle · dressing · taste · serve</div>
+      <div class="nowl" style="left:560px"></div>
+      <span class="tick" style="left:120px">0</span><span class="tick" style="left:420px">10 min</span><span class="tick" style="left:740px">18 min</span><span class="tick" style="left:1040px">25</span>
+    </div>
+    <div class="grid3c" style="height:auto;margin-top:26px">
+      <div class="stepsl">
+        <div class="sl done"><b>✓</b>Rinse and drain the beans</div>
+        <div class="sl done"><b>✓</b>Soften the shallot, medium flame</div>
+        <div class="sl done"><b>✓</b>Beans in with stock; simmer 8 min</div>
+        <div class="sl now"><b>4</b>Halloumi into the dry pan, high flame</div>
+        <div class="sl"><b>5</b>Kettle on for the flatbread</div>
+        <div class="sl"><b>6</b>Spinach into the beans to wilt</div>
+        <div class="sl"><b>7</b>Taste checkpoint: lemon</div>
+        <div class="sl"><b>8</b>Whisk the molasses dressing</div>
+        <div class="sl"><b>9</b>Plate up</div>
+      </div>
+      <div>
+        <div class="cue"><span>Put the kettle on: needed in 4 min</span><span>Done</span></div>
+        <div class="bigstep">Lay the halloumi in the <em>dry</em> pan on a <em>high flame</em>. Don't touch it until it lifts off on its own.</div>
+        <div class="why"><b>Why?</b> Browning is flavour. Halloumi sticks until its crust forms, then releases. Moving it early tears the crust.</div>
+        <div class="nav2" style="max-width:420px"><div class="btn ghost">‹ Back</div><div class="btn">Next step</div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="timer big"><b>3:42</b><small>Beans simmer</small></div>
+        <div class="timer big"><b>1:10</b><small>Halloumi · flip</small></div>
+        <div class="flash" style="margin-top:4px"><b>While it simmers</b><br>A dressing is 3 parts oil to __ part acid?<div class="opt"><span class="pill">1</span><span class="pill">2</span><span class="pill">3</span><span class="pill quiet">skip</span></div></div>
+      </div>
+    </div>
+  </main>
+</div></div>
+<p class="cap"><b>M4 · Cooking on the Mac.</b> For a laptop on the counter: the whole recipe's time line to scale with a "now" line, all steps down the left, the current step large in the middle, and timers and the flashcard on the right. The sidebar hides while cooking; space moves on.</p>
+
+<!-- M5 MAP -->
+<div class="win"><div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl">CupboardCalc</span><span class="menu">⋮</span></div>
+<div class="body">
+  <aside class="side">
+    <div class="brand">CupboardCalc</div><span class="pill">Home <span>▾</span></span>
+    <div class="nav"><i></i>Kitchen</div><div class="nav"><i></i>Cook</div><div class="nav on"><i></i>Map</div><div class="nav"><i></i>Journal</div>
+    <div class="grow"></div><div class="nav"><i></i>Settings</div><div class="budget" style="color:var(--leaf)">● Synced · just now</div>
+  </aside>
+  <main class="main">
+    <div class="grid2" style="grid-template-columns:250px 1fr">
+      <div>
+        <h1 class="t" style="font-size:28px;margin-bottom:12px">Map</h1>
+        <div class="colh">Templates</div>
+        <div class="maplist">
+          <div class="mi on">Lasagna &amp; gratins <div class="dots"><i class="f"></i><i class="f"></i><i></i></div></div>
+          <div class="mi">Braise <div class="dots"><i class="f"></i><i></i><i></i></div></div>
+          <div class="mi">Frittata <div class="dots"><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+          <div class="mi">Stir-fry <div class="dots"><i class="f"></i><i></i><i></i></div></div>
+          <div class="mi quiet">Risotto · not yet</div>
+        </div>
+        <div class="colh" style="margin-top:14px">Principles</div>
+        <div class="maplist">
+          <div class="mi">Acid brightens <div class="dots"><i class="f"></i><i></i><i></i></div></div>
+          <div class="mi">Browning is flavour <div class="dots"><i class="f"></i><i class="f"></i><i></i></div></div>
+          <div class="mi">Salt early, salt late <div class="dots"><i class="f"></i><i></i><i></i></div></div>
+        </div>
+        <div class="colh" style="margin-top:14px">Flavour bases · Ratios · Ingredients</div>
+      </div>
+      <div>
+        <div class="spread" style="margin:6px 0 4px"><b style="font-family:var(--serif);font-size:24px">Lasagna &amp; gratins</b><span class="friend">her favourite</span></div>
+        <div class="lvlrow" style="margin-bottom:16px"><div class="dots"><i class="f"></i><i class="f"></i><i></i></div>Named: cooked 3 times, 2 cards passed. Plan one of your own to make it yours.</div>
+        <div class="slots3">
+          <div class="slot3"><div class="k">Sheets</div><ul><li>Fresh pasta</li><li class="s">Courgette ribbons</li><li class="s">Thin-sliced potato</li></ul></div>
+          <div class="slot3"><div class="k">Wet sauce</div><ul><li>Tomato &amp; lentil ragù</li><li>Roast squash purée</li><li class="s">Mushroom &amp; miso</li></ul></div>
+          <div class="slot3"><div class="k">Creamy</div><ul><li>Béchamel</li><li>Ricotta &amp; lemon <span class="friend">hers</span></li></ul></div>
+          <div class="slot3"><div class="k">Filling</div><ul><li>Spinach &amp; mushroom</li><li class="s">Leek &amp; blue cheese</li></ul></div>
+          <div class="slot3"><div class="k">Top</div><ul><li>Veggie hard cheese</li><li>Breadcrumbs &amp; sage</li></ul></div>
+          <div class="slot3"><div class="k">Oven</div><ul><li>180 °C fan, 35–40 min</li><li>Rest 10 min before cutting</li></ul></div>
+        </div>
+        <div class="row" style="gap:16px;margin-top:16px;align-items:stretch">
+          <div class="card" style="flex:1"><b>Your lasagnas</b>
+            <div class="ing"><span>Squash &amp; sage · 14 Nov</span><span>★★★★★</span></div>
+            <div class="ing"><span>Spinach, mushroom &amp; ricotta · 2 Dec</span><span>★★★★☆</span></div>
+            <div class="ing"><span>Lentil ragù · 6 Dec</span><span>★★★☆☆ "too wet"</span></div></div>
+          <div class="card" style="flex:1"><b>What it's taught</b>
+            <div class="small" style="line-height:1.55;margin-top:6px">"Too wet" → a wet sauce needs a drier filling, or less sauce, or longer uncovered. <span class="quiet">From your 6 Dec reflection.</span></div>
+            <div class="btn ghost" style="margin-top:12px;padding:10px;font-size:14px">Plan my own lasagna</div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div></div>
+<p class="cap"><b>M5 · The map.</b> Every idea on the left with its level; a template opens to its slots, every lasagna cooked from it, and what the reflections taught. The Mac is the natural place to browse and plan.</p>
+
+</div></body></html>

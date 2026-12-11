@@ -1,0 +1,28 @@
+#!/bin/bash
+# cupboardcalc pre-commit: refuses commits that would put personal data in git (docs/08 §6, CLAUDE.md rule 2).
+# Private words (e.g. the friend's name) live OUTSIDE the repo, one per line, in ~/.config/cupboardcalc/private-words.txt.
+set -u
+fail() { echo "BLOCKED by cupboardcalc pre-commit: $1" >&2; echo "Personal data never goes in git (docs/08). Remove it and commit again." >&2; exit 1; }
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+# Export files and personal data files by name
+echo "$staged" | grep -Eiq '(^|/)cupboardcalc-export.*\.json$|(^|/)private-words' && fail "an export or private-words file is staged"
+
+# API keys
+git diff --cached -U0 | grep -E '^\+' | grep -Eq 'sk-ant-[A-Za-z0-9_-]{10,}' && fail "something that looks like an Anthropic API key"
+
+# Private words, matched as whole words, case-insensitive, in added lines and in file names
+words="$HOME/.config/cupboardcalc/private-words.txt"
+if [ -f "$words" ]; then
+  while IFS= read -r w; do
+    w="${w%%#*}"; w="$(echo "$w" | xargs)"; [ -z "$w" ] && continue
+    if git diff --cached -U0 | grep -E '^\+' | grep -Eiqw -- "$w" || echo "$staged" | grep -Eiqw -- "$w"; then
+      fail "a private word from ~/.config/cupboardcalc/private-words.txt is in the staged changes"
+    fi
+  done < "$words"
+else
+  echo "cupboardcalc pre-commit: warning, ~/.config/cupboardcalc/private-words.txt not found; private-word check skipped" >&2
+fi
+exit 0

@@ -1,0 +1,8 @@
+# Personal data never goes in git (docs/08)
+cupboardcalc-export*.json
+*.cupboardcalc-backup
+.env
+# Tools
+node_modules/
+.DS_Store
+.test-profile/

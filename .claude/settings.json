@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.config/cupboardcalc/**)",
+      "Edit(~/.config/cupboardcalc/**)",
+      "Read(~/Library/Application Support/Google/Chrome/**/IndexedDB/**)",
+      "Edit(~/Library/Application Support/Google/Chrome/**/IndexedDB/**)",
+      "Read(~/Library/Containers/com.apple.Safari/**)",
+      "Edit(~/Library/Containers/com.apple.Safari/**)"
+    ]
+  }
+}

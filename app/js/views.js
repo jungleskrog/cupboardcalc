@@ -1,0 +1,518 @@
+// HTML for the screens, from the approved mockups (docs/13). Pure string builders: the controller (main.js)
+// owns state and events.
+import { esc, ago, SPROUT } from "./ui.js";
+import { LOCATIONS, LOCATION_NAMES, LEVELS, KIT, STARTERS, kitchenView, describe } from "./kitchen.js";
+import { guessLocation } from "./quickadd.js";
+import { APP_VERSION } from "./config.js";
+import { fmtGbp } from "./prices.js";
+import { CUISINES, MODELS } from "./cook.js";
+import { schedule } from "./schedule.js";
+import * as Run from "./run.js";
+import * as Cmp from "./compare.js";
+
+const LEVEL_BARS = { full: 3, some: 2, low: 1, out: 0 };
+const bars = level => `<div class="lvl ${level === "low" ? "low" : ""}" aria-label="${level}">${[1, 2, 3].map(i => `<b class="${i <= LEVEL_BARS[level] ? "" : "e"}"></b>`).join("")}</div>`;
+const amountOf = r => (r.amount === "count" ? `<span class="count">${r.count}</span>` : bars(r.level));
+
+function row(r) {
+  const acts = r.amount === "count"
+    ? `<button data-act="minus">−1</button><button data-act="out" class="o">Out</button>`
+    : `<button data-act="low">Low</button><button data-act="out" class="o">Out</button>`;
+  const note = r.fresh === "now" ? `<small class="usenow">Use now</small>` : r.fresh === "check" ? `<small class="soon">Still good?</small>` : r.fresh ? `<small class="soon">Use soon</small>` : r.veg === "check" ? `<small>check: vegetarian?</small>` : "";
+  return `<div class="item" data-pid="${esc(r.id)}"><div class="it-main"><span class="nm">${esc(r.name)}${note}</span>${amountOf(r)}</div><div class="acts">${acts}</div></div>`;
+}
+
+export function kitchenHeader({ places, place, mac }) {
+  const opts = [...places.values()].map(p => `<option value="${esc(p.id)}"${p.id === place ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  return `
+    <header class="khead">
+      <div class="brand phone-only">${SPROUT}CupboardCalc</div>
+      <h1 class="mac-only">Kitchen</h1>
+      <div class="row tight">
+        <input id="ksearch" class="search mac-only" placeholder="Search the kitchen…  ⌘K" autocomplete="off" value="">
+        <label class="pillsel"><select id="place" aria-label="Kitchen">${opts}</select></label>
+        <button class="btn ghost small-btn mac-only" data-action="icooked">I cooked…</button>
+        <button class="btn small-btn mac-only" data-action="quickadd">＋ Add</button>
+      </div>
+    </header>
+    <button class="btn ghost small-btn phone-only icooked" data-action="icooked">🍳 I cooked something…</button>
+    <div id="budgetnote"></div>
+    <div id="klist"></div>
+    <button class="fab phone-only" data-action="quickadd">＋ Add</button>`;
+}
+
+export function kitchenList(state, place, { filter = "", now = Date.now(), shop = [], inspire = null, inspiring = false, aiReady = false } = {}) {
+  const v = kitchenView(state, place, now, filter);
+  const check = v.toCheck.length && !filter ? `<button class="glance" data-action="fridgecheck">
+      <div class="spread"><b>${v.toCheck.length} thing${v.toCheck.length > 1 ? "s" : ""} to check</b><span class="small quiet">20 sec</span></div>
+      <div class="small quiet">Past their usual life. Still good?</div>
+      <div class="chips">${v.toCheck.slice(0, 6).map(r => `<span class="chip">${esc(r.name)}</span>`).join("")}</div></button>` : "";
+  const shopping = filter ? "" : `<section class="locsec wide shop"><h2 class="s">Shopping list <em>${shop.length}</em></h2>
+    <div class="loc">${shop.map(i => `<div class="item shopitem"><div class="it-main"><label class="check"><input type="checkbox" data-shopdone="${esc(i.key)}"> ${esc(i.name)}</label><small class="quiet">${esc(i.why)}</small></div></div>`).join("")}
+      <form id="shopform" class="addrow pad"><input id="shopadd" placeholder="Add to the list" maxlength="60"><button class="btn small-btn">Add</button></form></div>
+    <div class="inspire">${inspiring ? `<p class="small quiet">Thinking of something new to try…</p>` : inspire?.length ? inspire.map(i => `<div class="card insp"><b>${esc(i.ingredient)}</b> <span class="small">${esc(i.why)}</span>
+        <div class="small quiet">Opens up: ${esc(i.meals.join(" · "))}</div><button class="linkbtn" data-inspireadd="${esc(i.ingredient)}">Add to the list</button></div>`).join("")
+      : `<button class="linkbtn" data-action="inspire"${aiReady ? "" : " disabled"}>✨ Inspire me: something unusual to try at Aldi</button>`}</div></section>`;
+  const firstRun = !state.setup && state.products.size === 0 && !filter;
+  const setup = firstRun ? `
+    <section class="card setup">
+      <h2 class="cardh">Set up your kitchen</h2>
+      <p class="small quiet">Tick what's always in the cupboard. These are assumed to be there until you say they've run out.</p>
+      <div class="chips" id="starters">${STARTERS.map(n => `<button class="pill on" data-starter="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+      <div class="row"><button class="btn" data-action="starters">Add these</button><button class="btn ghost" data-action="skipsetup">Skip</button></div>
+    </section>` : "";
+  const cols = LOCATIONS.map(([k, label]) => {
+    const rows = v.byLocation[k];
+    return `<section class="locsec${rows.length ? "" : " empty"}"><h2 class="s">${label} <em>${rows.length}</em></h2>
+      <div class="loc">${rows.map(row).join("") || `<div class="item emptyrow quiet small">Nothing here${filter ? " that matches" : ""}</div>`}</div></section>`;
+  }).join("");
+  const always = v.always.length ? `<section class="locsec wide"><h2 class="s">Always there <em>${v.always.length}</em></h2>
+    <div class="chips">${v.always.map(r => `<button class="chip" data-pid="${esc(r.id)}">${esc(r.name)}</button>`).join("")}</div>
+    <p class="small quiet">Tap one when it runs out.</p></section>` : "";
+  const out = v.out.length ? `<details class="locsec wide outs"><summary><h2 class="s">Out <em>${v.out.length}</em></h2></summary>
+    <div class="loc">${v.out.map(r => `<div class="item" data-pid="${esc(r.id)}"><div class="it-main"><span class="nm">${esc(r.name)}<small>${esc(LOCATION_NAMES[r.location])}</small></span><span class="small quiet">out</span></div></div>`).join("")}</div></details>` : "";
+  const nothing = !firstRun && !v.total && !v.always.length && !v.out.length && !filter
+    ? `<section class="card"><p class="quiet">Nothing in this kitchen yet. Tap <b>＋ Add</b> and type what you've got, like "2 aubergines, feta, a dozen eggs".</p></section>` : "";
+  return `${setup}${check}${nothing}<div class="cols4">${cols}</div>${always}${out}${shopping}`;
+}
+
+/** The item sheet: amount, where it lives, and its details. */
+export function itemSheet(state, place, pid) {
+  const p = state.products.get(pid);
+  if (!p) return `<p>That item is gone.</p>`;
+  const it = state.stock.get(place)?.get(pid) || { count: 0, level: "out" };
+  const loc = it.location || p.location;
+  const amount = p.amount === "count"
+    ? `<div class="spread"><div class="step"><button data-count="-1" aria-label="One less">−</button><b>${it.count}</b><button data-count="1" aria-label="One more">+</button></div>
+        <button class="btn ghost small-btn" data-set-count="0">Out</button></div>`
+    : `<div class="seg">${LEVELS.map(l => `<button data-level="${l}" class="${it.level === l ? "on" : ""}">${l[0].toUpperCase() + l.slice(1)}</button>`).join("")}</div>`;
+  return `
+    <h2 class="sheet-title">${esc(p.name)}</h2>
+    <p class="small quiet">${esc(state.places.get(place)?.name || "")}${p.always ? " · always there" : ""}${it.addedAt ? ` · in since ${esc(ago(it.addedAt))}` : ""}</p>
+    <div class="field">${p.amount === "count" ? "HOW MANY" : "HOW MUCH"}</div>${amount}
+    <div class="field">WHERE IT LIVES</div>
+    <div class="chips">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-move="${k}">${l}</button>`).join("")}</div>
+    <details class="more"><summary>Details</summary>
+      <form id="editform" data-pid="${esc(pid)}">
+        <label class="field">NAME<input name="name" value="${esc(p.name)}" maxlength="60"></label>
+        <div class="field">KEPT AS</div>
+        <div class="seg"><label><input type="radio" name="amount" value="level"${p.amount === "level" ? " checked" : ""}>A level</label><label><input type="radio" name="amount" value="count"${p.amount === "count" ? " checked" : ""}>A count</label></div>
+        <div class="two">
+          <label class="field">IN A PACK<input name="pack" type="number" min="1" max="99" value="${esc(p.pack ?? "")}" placeholder="—"></label>
+          <label class="field">USUALLY LASTS (DAYS)<input name="freshDays" type="number" min="1" max="999" value="${esc(p.freshDays ?? "")}" placeholder="keeps"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="always"${p.always ? " checked" : ""}> Always there (assume it's in until it runs out)</label>
+        <label class="check"><input type="checkbox" name="vegcheck"${p.veg === "check" ? " checked" : ""}> Check it's vegetarian each time (e.g. a hard cheese)</label>
+        <button class="btn ghost">Save details</button>
+      </form>
+    </details>
+    <div class="row end"><button class="btn" data-close>Done</button></div>`;
+}
+
+/** Quick add: one line in, a preview of what will happen. */
+export function quickAddSheet(placeName) {
+  return `
+    <h2 class="sheet-title">Add to ${esc(placeName)}</h2>
+    <label class="btn scanbtn"><input type="file" id="receiptfile" accept="image/*" hidden>📷 Scan a receipt</label>
+    <p class="small quiet center">or type what you've got</p>
+    <form id="qaform"><input id="qa" autocomplete="off" placeholder="2 aubergines, feta, a dozen eggs"></form>
+    <p class="small quiet">Separate items with commas. Numbers count things; no number (or a weight) means a full pack.</p>
+    <div id="qaprev"></div>`;
+}
+
+export function quickAddPreview(items, choices) {
+  if (!items.length) return "";
+  return `<div class="loc">${items.map((it, i) => {
+    const c = choices.get(it.product) || {};
+    const loc = it.known ? it.location : c.location || guessLocation(it.name);
+    const amount = it.known ? it.amount : c.amount || it.amount;
+    return `<div class="qarow" data-i="${i}">
+      <div class="spread"><span><b>${esc(it.name[0].toUpperCase() + it.name.slice(1))}</b> ${it.known ? `<small class="quiet">· ${esc(LOCATION_NAMES[loc])}</small>` : `<small class="newtag">new</small>`}</span>
+      <span class="small">${amount === "count" ? `+${it.n || "a pack"}` : "full"}</span></div>
+      ${it.known ? "" : `<div class="chips tight">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-qa-loc="${esc(it.product)}:${k}">${l}</button>`).join("")}
+        <span class="qasep"></span><button class="pill${amount === "count" ? " on" : ""}" data-qa-amount="${esc(it.product)}:count">Count</button><button class="pill${amount === "level" ? " on" : ""}" data-qa-amount="${esc(it.product)}:level">Level</button></div>`}
+    </div>`;
+  }).join("")}</div>
+  <div class="row end"><button class="btn" data-action="qasave">Add ${items.length} item${items.length > 1 ? "s" : ""}</button></div>`;
+}
+
+export function budgetNote(b) {
+  if (b.capped) return `<div class="banner bad"><b>AI paused until ${esc(b.backOn)}.</b> This month's ${esc(fmtGbp(b.cap))} is used. Everything else works as normal.</div>`;
+  if (b.warn) return `<div class="banner"><b>${esc(fmtGbp(b.spent))} of ${esc(fmtGbp(b.cap))}</b> of AI used this month.</div>`;
+  return "";
+}
+
+export function settingsView({ state, device, syncer, events, snapshots, ai }) {
+  const st = syncer.stats || {};
+  const connected = syncer.status.state !== "off";
+  const recent = events.filter(e => !state.undone.has(e.id) && describe(e, state)).slice(-30).reverse();
+  return `
+    <header class="mhead"><h1>Settings</h1></header>
+    <section class="card">
+      <h2 class="cardh">This device</h2>
+      <label class="field">NAME<input id="devname" value="${esc(device)}" maxlength="30"></label>
+      <p class="quiet small">Shown next to changes made here, so you can see which device made them.</p>
+    </section>
+    <section class="card">
+      <h2 class="cardh">Sync with your other device</h2>
+      <p class="small" data-sync></p>
+      ${connected ? `<p class="quiet small">Google account: ${esc(syncer.account || "connected")}</p>` : `<p class="quiet small">CupboardCalc keeps a full copy on each device and keeps them in step through a hidden CupboardCalc folder in your Google Drive, which only CupboardCalc can see.</p>`}
+      <div class="row">
+        ${connected ? `<button class="btn" id="syncnow">Sync now</button><button class="btn ghost" id="disconnect">Disconnect this device</button>` : `<button class="btn" id="connect">Connect Google Drive</button>`}
+        ${syncer.status.state === "reconnect" ? `<button class="btn" id="connect">Reconnect Google Drive</button>` : ""}
+      </div>
+      <details class="more"><summary>Sync numbers (for testing)</summary>
+        <table class="kv">
+          <tr><td>Syncs</td><td>${st.syncs || 0}</td></tr>
+          <tr><td>Quiet sign-in renewals</td><td>${st.silentOk || 0}</td></tr>
+          <tr><td>Times Google needed a tap</td><td>${st.silentNeedsYou || 0}</td></tr>
+          <tr><td>Connects by hand</td><td>${st.interactive || 0}</td></tr>
+          <tr><td>Offline moments</td><td>${st.offline || 0}</td></tr>
+          <tr><td>Errors</td><td>${st.errors || 0}${st.lastError ? `<br><small class="quiet">${esc(st.lastError)}</small>` : ""}</td></tr>
+          <tr><td>Counting since</td><td>${esc(st.since ? new Date(st.since).toLocaleString("en-GB") : "—")}</td></tr>
+        </table>
+      </details>
+    </section>
+    <section class="card">
+      <h2 class="cardh">AI</h2>
+      ${ai.keyTail ? `<p class="small">API key saved on this device (…${esc(ai.keyTail)}). It's never synced or exported.</p>
+        <div class="row"><button class="btn ghost" id="removekey">Remove the key from this device</button></div>`
+      : `<p class="quiet small">Receipts (and later recipes) use Claude. Paste an Anthropic API key from console.anthropic.com. It stays on this device only: add it on each device.</p>
+        <form id="keyform" class="addrow"><input id="apikey" type="password" autocomplete="off" placeholder="sk-ant-…"><button class="btn">Save</button></form>`}
+      <div class="budget">
+        <div class="spread small"><span>This month: <b>${esc(fmtGbp(ai.budget.spent))}</b> of ${esc(fmtGbp(ai.budget.cap))}</span><span class="quiet">resets ${esc(ai.budget.backOn)}</span></div>
+        <div class="progress${ai.budget.warn ? " warn" : ""}"><i style="width:${Math.min(100, Math.round(ai.budget.share * 100))}%"></i></div>
+        ${Object.entries(ai.budget.byKind).map(([k, v]) => `<div class="spread small quiet"><span>${esc(k)}</span><span>${esc(fmtGbp(v))}</span></div>`).join("")}
+      </div>
+      <label class="field">MONTHLY CAP (£)<input id="capgbp" type="number" min="1" max="100" step="1" value="${esc(ai.budget.cap)}"></label>
+      <p class="quiet small">When it's reached, AI features stop until the 1st and a notice says so. Shared by both devices. Also set a monthly limit in the Anthropic Console as a second safety net.</p>
+    </section>
+    <section class="card">
+      <h2 class="cardh">Cooking</h2>
+      <div class="field">RECIPE MODEL</div>
+      <div class="chips">${MODELS.map(([id, label, cost]) => `<button class="pill${ai.model === id ? " on" : ""}" data-model="${id}">${label} <small>${cost}</small></button>`).join("")}</div>
+      <p class="quiet small">Haiku until the side-by-side test picks the cheapest one that's good enough. <a href="#/compare">Compare the models</a></p>
+      <div class="field">CUISINES IN THE ROTATION</div>
+      <div class="chips">${[...new Set([...CUISINES, ...ai.cuisines])].map(c => `<button class="pill${ai.cuisines.includes(c) ? " on" : ""}" data-cuisine="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+      <form id="cuisineform" class="addrow"><input id="newcuisine" placeholder="Add a cuisine" maxlength="30"><button class="btn">Add</button></form>
+    </section>
+    <section class="card">
+      <h2 class="cardh">Places</h2>
+      ${[...state.places.values()].map(p => `<label class="field"><input data-place-name="${esc(p.id)}" value="${esc(p.name)}" maxlength="40"></label>`).join("")}
+      <form id="placeform" class="addrow"><input id="newplace" placeholder="Add a place, e.g. a second kitchen" maxlength="40"><button class="btn">Add</button></form>
+    </section>
+    <section class="card">
+      <h2 class="cardh">Kitchen kit</h2>
+      <p class="quiet small">Recipes only use what you have.</p>
+      <div class="chips">${KIT.map(([k, l]) => `<button class="pill${state.kit.includes(k) ? " on" : ""}" data-kit="${k}">${l}</button>`).join("")}</div>
+    </section>
+    <section class="card">
+      <h2 class="cardh">Recent changes</h2>
+      ${recent.length ? `<ul class="hist">${recent.map(e => `<li><span>${esc(describe(e, state))}<small>${esc(e.device)} · ${esc(ago(e.at))}</small></span><button class="linkbtn" data-undo-id="${esc(e.id)}">Undo</button></li>`).join("")}</ul>` : `<p class="quiet small">Nothing yet.</p>`}
+    </section>
+    <section class="card">
+      <h2 class="cardh">Your data</h2>
+      <p class="quiet small">${events.length} changes stored on this device · ${snapshots} safety copies.</p>
+      <div class="row"><button class="btn ghost" id="export">Download everything</button>
+        <label class="btn ghost">Restore from a file<input type="file" id="restore" accept="application/json,.json" hidden></label></div>
+      <p class="quiet small">Restoring adds back anything in the file that's missing here. It never deletes.</p>
+    </section>
+    <p class="quiet small center">CupboardCalc ${esc(APP_VERSION)}</p>`;
+}
+
+export function laterView(title, text) {
+  return `<header class="mhead"><h1>${esc(title)}</h1></header><section class="card"><p class="quiet">${esc(text)}</p></section>`;
+}
+
+// ---- the receipt review (mockups 2 and M2) ----
+const LOCS = LOCATIONS;
+function questionCard(q, a, i, n) {
+  return `
+    <div class="card qcard">
+      <div class="spread small quiet"><span>Question ${i + 1} of ${n}</span>${q.line.guess.sure ? "" : `<span class="soon">CupboardCalc's not sure</span>`}</div>
+      <div class="field">PRINTED ON THE RECEIPT</div>
+      <div class="receiptline">${esc(q.line.printed)}${q.line.qty > 1 ? ` ×${q.line.qty}` : ""}${q.line.price != null ? `<span>${q.line.price.toFixed(2)}</span>` : ""}</div>
+      <div class="field">WHAT IS IT?</div>
+      <input id="rqname" value="${esc(a.name)}" maxlength="60"${a.ignore ? " disabled" : ""}>
+      ${a.existing ? `<p class="small quiet">Already in your kitchen as <b>${esc(a.name)}</b>.</p>` : ""}
+      <div class="chips tight"><button class="pill${a.ignore ? " on" : ""}" data-rq-ignore>Not food: ignore always</button></div>
+      ${a.ignore ? "" : `
+      <div class="field">WHERE DOES IT LIVE?</div>
+      <div class="chips">${LOCS.map(([k, l]) => `<button class="pill${a.location === k ? " on" : ""}" data-rq-loc="${k}">${l}</button>`).join("")}</div>
+      <div class="field">KEPT AS</div>
+      <div class="chips"><button class="pill${a.counted ? " on" : ""}" data-rq-counted="1">A count</button><button class="pill${a.counted ? "" : " on"}" data-rq-counted="0">A level</button></div>
+      ${a.counted ? `<div class="field">HOW MANY IN A PACK?</div><div class="step"><button data-rq-pack="-1">−</button><b>${a.perPack}</b><button data-rq-pack="1">+</button></div>` : ""}
+      <div class="field">VEGETARIAN?</div>
+      <div class="chips"><button class="pill${a.vegCheck ? "" : " on"}" data-rq-veg="0">Yes</button><button class="pill${a.vegCheck ? " on" : ""}" data-rq-veg="1">Check each time</button></div>`}
+      <p class="small quiet">Remembered for next time: this line won't be asked again.</p>
+      <div class="row end">${i > 0 ? `<button class="btn ghost" data-rq-back>‹ Back</button>` : ""}<button class="btn" data-rq-next>${i + 1 < n ? "Save and next" : "Done"}</button></div>
+    </div>`;
+}
+
+export function receiptView(p, { placeName, products, seen }) {
+  if (!p) return `<header class="mhead"><h1>Receipt</h1></header><section class="card"><p class="quiet">No receipt being read. Use ＋ Add › Scan a receipt.</p></section>`;
+  if (p.reading) return `<header class="mhead"><h1>Reading your receipt…</h1></header><section class="card"><div class="spinner"></div><p class="quiet center">Usually 5–20 seconds.</p></section>`;
+  if (p.error) return `<header class="mhead"><h1>Receipt</h1></header><section class="card"><p>${esc(p.error)}</p><div class="row"><button class="btn ghost" data-rq-cancel>Close</button></div></section>`;
+  const { receipt, matched, answers, idx } = p;
+  const n = matched.questions.length;
+  const name = pid => products.get(pid)?.name || pid;
+  const adds = (qty, perPack, counted) => (counted ? `+${qty * (perPack || 1)}` : "full");
+  const rows = [
+    ...matched.known.map(k => `<tr><td class="mono">${esc(k.line.printed)}</td><td>${esc(name(k.product))}</td><td>${esc(LOCATION_NAMES[products.get(k.product)?.location] || "")}</td><td><span class="count">${adds(k.line.qty, k.perPack, products.get(k.product)?.amount === "count")}</span></td></tr>`),
+    ...matched.questions.map((q, i) => { const a = answers[i]; return `<tr class="${i >= idx ? "ask" : ""}"><td class="mono">${esc(q.line.printed)}</td><td>${a.ignore ? `<span class="quiet">ignored always</span>` : `<b>${esc(a.name)}</b>${i >= idx ? "?" : ""}`}</td><td>${a.ignore ? "" : esc(LOCATION_NAMES[a.location])}</td><td>${a.ignore ? "" : `<span class="count">${adds(q.line.qty, a.perPack, a.counted)}</span>`}</td></tr>`; }),
+    ...matched.skipped.map(sk => `<tr><td class="mono quiet">${esc(sk.line.printed)}</td><td class="quiet" colspan="3">${sk.why === "ignored" ? "ignored always" : "skipped: not vegetarian"}</td></tr>`),
+  ].join("");
+  const adding = matched.known.length + answers.filter(a => !a.ignore).length;
+  const panel = idx < n ? questionCard(matched.questions[idx], answers[idx], idx, n) : `
+    <div class="card qcard">
+      <h2 class="sheet-title">Ready</h2>
+      <p>${adding} item${adding === 1 ? "" : "s"} go into <b>${esc(placeName)}</b>${matched.skipped.length ? `, ${matched.skipped.length} skipped` : ""}.</p>
+      ${seen ? `<div class="banner"><b>This receipt looks already added</b> (same date and total). Add it again?</div>` : ""}
+      ${receipt.unreadable ? `<div class="banner">Part of the photo was hard to read. Check the list, and add anything missing with quick add.</div>` : ""}
+      ${p.dropped?.length ? `<p class="small quiet">Left out ${p.dropped.length} unreadable line${p.dropped.length === 1 ? "" : "s"}.</p>` : ""}
+      <div class="row end"><button class="btn ghost" data-rq-cancel>Discard</button>${n ? `<button class="btn ghost" data-rq-back>‹ Back</button>` : ""}<button class="btn" data-rq-save>Add to kitchen</button></div>
+    </div>`;
+  return `
+    <header class="mhead"><h1>${esc(receipt.store || "Receipt")}${receipt.date ? ` · ${esc(new Date(receipt.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}` : ""}</h1></header>
+    <p class="small quiet rsum">${matched.known.length + matched.skipped.length} of ${receipt.lines.length} lines matched${n ? ` · ${n} to answer` : ""} · read for ${esc(fmtGbp(p.gbp || 0))}</p>
+    <div class="rgrid">
+      <div class="rpanel">${panel}</div>
+      <div class="card rtable"><table class="rt"><tr><th>Printed</th><th>Is</th><th>Goes to</th><th>Adds</th></tr>${rows}</table></div>
+    </div>`;
+}
+
+// ---- Cook (mockups 3, 4, M3) ----
+export function cookView({ opts, next, useSoon, session, ai, placeName, places, place }) {
+  const pill = (k, label) => `<button class="pill${opts[k] ? " on" : ""}" data-opt="${k}">${label}</button>`;
+  const seg = (attr, vals, cur) => `<div class="seg">${vals.map(([v, l]) => `<button data-${attr}="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const opt = [...places.values()].map(p => `<option value="${esc(p.id)}"${p.id === place ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  const loading = session?.phase === "ideas" || session?.phase === "recipe";
+  const ideas = session?.ideas?.length ? `
+      <div class="spread ideas-head"><b>Three ideas</b><button class="linkbtn" data-action="moreideas"${loading ? " disabled" : ""}>None of these? Three more</button></div>
+      <div class="ideas3">${session.ideas.map((i, n) => `
+        <button class="idea${session.picked === n ? " pick" : ""}" data-idea="${n}">
+          <div class="cu">${esc(i.cuisine)} · ${i.minutes} min · ${i.nights} night${i.nights > 1 ? "s" : ""}</div>
+          <h3>${esc(i.title)}</h3><div class="small quiet">${esc(i.one_line)}</div>
+          ${i.to_buy.length ? `<div class="small buy">To buy: ${esc(i.to_buy.join(", "))}</div>` : ""}
+          ${i.lesson ? `<span class="lesson">Lesson · ${esc(i.lesson)}</span>` : ""}
+        </button>`).join("")}</div>
+      ${session.gbp != null ? `<p class="small quiet">Ideas cost ${esc(fmtGbp(session.gbp))}.</p>` : ""}
+      <button class="btn wide" data-action="writerecipe"${loading ? " disabled" : ""}>Cook ${session.picked != null ? `the ${["first", "second", "third"][session.picked]} one` : "this"}</button>` : "";
+  const status = loading ? `<div class="card center"><div class="spinner"></div><p class="quiet">${session.phase === "ideas" ? "Thinking of three ideas…" : "Writing the full recipe and checking it…"}</p></div>`
+    : session?.error ? `<div class="banner bad">${esc(session.error)}</div>` : "";
+  return `
+    <header class="khead"><h1>Cook</h1><label class="pillsel"><select id="place" aria-label="Kitchen">${opt}</select></label></header>
+    ${budgetNote(ai.budget)}
+    ${ai.run ? `<a class="banner resume" href="#/cooking"><b>Carry on cooking:</b> ${esc(ai.run.recipe.title)} · step ${ai.run.idx + 1} of ${ai.run.recipe.steps.length} ›</a>` : ""}
+    <div class="cookgrid">
+      <div class="cookopts">
+        <button class="btn makemeal" data-action="makemeal"${!ai.ready || loading ? " disabled" : ""}>Make me a meal</button>
+        <p class="small quiet">${!ai.hasKey ? "Add your API key in Settings › AI to start." : `Next in the rotation: <b class="ink">${esc(next.cuisine)}</b>${next.lastCooked ? `, last cooked ${esc(new Date(next.lastCooked).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}` : ", not cooked yet"}.${useSoon.length ? ` Using ${esc(useSoon.slice(0, 2).join(" and "))} first.` : ""}`}</p>
+        <h2 class="s">This time</h2>
+        <div class="chips">${pill("quick", "Quick")}${pill("light", "Light")}${pill("protein", "High protein")}${pill("soon", "Use it soon")}</div>
+        <h2 class="s">Cheap ↔ rich</h2>${seg("cheap", [["cheap", "Cheap"], ["normal", "Normal"], ["rich", "Rich"]], opts.cheap)}
+        <h2 class="s">People · nights</h2>
+        <div class="spread"><div><div class="step"><button data-people="-1">−</button><b>${opts.people}</b><button data-people="1">+</button></div><div class="small quiet">people</div></div>
+          <div class="nightseg">${seg("nights", [["1", "1"], ["2", "2"], ["3", "3"], ["auto", "CupboardCalc picks"]], opts.nights)}<div class="small quiet">nights</div></div></div>
+        <h2 class="s">Anything else</h2>
+        <input id="cooktext" value="${esc(opts.text || "")}" maxlength="200" placeholder='e.g. "Korean", "use the black garlic"'>
+        <h2 class="s">Or</h2>
+        <div class="row"><button class="btn ghost" disabled title="Coaching arrives in Stage 6">I'll plan it</button><a class="btn ghost" href="#/journal">Cook again</a></div>
+      </div>
+      <div class="cookideas">${status}${ideas}</div>
+    </div>`;
+}
+
+export function recipeView(session, { products, avail = null }) {
+  const r = session?.recipe;
+  if (!r) return `<header class="mhead"><h1>Recipe</h1></header><section class="card"><p class="quiet">No recipe yet. Use Make me a meal on the Cook tab.</p></section>`;
+  let sch = null; try { sch = schedule(r.steps); } catch {}
+  const total = sch ? sch.total : r.total_minutes || 1;
+  const laneNames = ["You"];
+  const bars = sch ? sch.rows.map(row => { const s = r.steps.find(x => x.id === row.id); return `<div class="gbar ${row.kind}" style="left:${(row.start / total) * 100}%;width:${Math.max(1.5, ((row.end - row.start) / total) * 100)}%;top:${row.lane * 22}px" title="${esc(s.text)}">${(row.end - row.start) / total >= 0.15 ? esc(s.timer?.label || s.text.split(" ").slice(0, 3).join(" ")) : ""}</div>`; }).join("") : "";
+  return `
+    <header class="mhead"><h1 class="rtitle">${esc(r.title)}</h1></header>
+    ${avail?.some(i => i.status === "missing" || i.status === "short") ? `<div class="banner">Some of this isn't in the kitchen now (marked below). Swap it, buy it, or cook it anyway.</div>` : ""}
+    <p class="small quiet rsum">${esc(r.cuisine)} · ${Math.round(total)} min · ${r.people} ${r.people === 1 ? "person" : "people"} · ${r.nights} night${r.nights > 1 ? "s" : ""}${session.gbp != null ? ` · written for ${esc(fmtGbp(session.gbp))}` : ""}</p>
+    <div class="card lessoncard"><span class="lesson">Lesson · ${esc(r.lesson.name)}</span><p class="small">${esc(r.lesson.why)}</p></div>
+    ${(session.notes || []).map(n => `<div class="banner">${esc(n)}</div>`).join("")}
+    <div class="recipegrid">
+      <section class="card"><h2 class="cardh">You'll use</h2>
+        ${(avail || r.ingredients).map(i => `<div class="ing"><span>${esc(i.name)}${i.to_buy ? ` <small class="buy">to buy</small>` : ""}${i.status === "missing" ? ` <small class="miss">not in the kitchen</small>` : i.status === "short" ? ` <small class="miss">only ${i.have} left</small>` : ""}</span><span class="quiet">${esc(i.amount)}${i.use?.share && i.product_id ? ` <small>· ${esc(i.use.share)} of yours</small>` : ""}</span></div>`).join("")}
+        ${r.storage ? `<p class="small quiet">Keeps ${esc(r.storage.days)} days in the ${esc(r.storage.where)}. ${esc(r.storage.reheat)}</p>` : ""}
+        ${r.ingredients.some(i => i.to_buy) ? `<button class="linkbtn" data-action="buyall">Add what's to buy to the shopping list</button>` : ""}
+      </section>
+      <section class="card"><h2 class="cardh">How it runs</h2>
+        <div class="gantt" style="height:${(sch?.lanes || 1) * 22}px">${bars}</div>
+        <p class="small quiet">${sch ? `${Math.round(total)} minutes${sch.lanes > 1 ? `, up to ${sch.lanes} things on at once` : ""}. Green is you; grey cooks by itself.` : ""}</p>
+      </section>
+    </div>
+    <section class="card"><h2 class="cardh">Steps</h2>
+      <ol class="steps">${r.steps.map(s => `<li>
+        <div class="spread"><span>${esc(s.text)}</span><span class="small quiet nowrap">${s.minutes} min</span></div>
+        ${s.cue ? `<div class="small cuechip">⏰ ${esc(s.cue.text)}</div>` : ""}
+        ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
+        ${s.taste ? `<div class="taste"><b>Taste:</b> ${esc(s.taste.do)} <span class="quiet">Notice: ${esc(s.taste.notice)}</span></div>` : ""}
+      </li>`).join("")}</ol>
+    </section>
+    <div class="row end">${session.fromJournal ? `<a class="btn ghost" href="#/journal">‹ Journal</a>` : `<a class="btn ghost" href="#/cook">‹ Back to ideas</a>`}<button class="btn" data-action="startcook">Start cooking</button></div>`;
+}
+
+// ---- the cooking screen (mockups 5, 6, M4) ----
+export function cookingView(run, now = Date.now(), { wake } = {}) {
+  if (!run) return `<section class="card"><p>Nothing cooking. <a href="#/cook">Make me a meal</a>.</p></section>`;
+  const r = run.recipe, s = Run.step(run), n = r.steps.length, p = Run.plan(run);
+  const here = p.rows.find(x => x.id === s.id)?.start ?? 0, total = p.total || 1;
+  const laneLabel = i => (i === 0 ? "You" : `Pan ${i}`);
+  const lanes = Array.from({ length: p.lanes }, (_, i) => `<div class="lane" style="top:${i * 24}px"><span>${laneLabel(i)}</span></div>`).join("");
+  const bars = p.rows.map(row => { const st = r.steps.find(x => x.id === row.id); const w = (row.end - row.start) / total;
+    return `<div class="cbar ${row.kind}${st.id === s.id ? " now" : ""}${r.steps.indexOf(st) < run.idx ? " past" : ""}" style="left:${(row.start / total) * 100}%;width:${Math.max(1.2, w * 100)}%;top:${row.lane * 24}px">${w >= 0.12 ? esc(st.timer?.label || st.text.split(" ").slice(0, 3).join(" ")) : ""}</div>`; }).join("");
+  const tms = Run.timers(run, now);
+  const cueList = Run.cues(run);
+  return `
+    <div class="cooking">
+      <div class="ctop"><span>Step ${run.idx + 1} of ${n} · ${Run.minutesLeft(run)} min left</span><span>${wake ? "Screen stays on" : ""}<button class="xbtn" data-action="leavecook" aria-label="Leave">✕</button></span></div>
+      <div class="ctitle mac-only">${esc(r.title)} <span class="quiet small">· <span class="kbd">space</span> next · <span class="kbd">←</span> back · <span class="kbd">esc</span> leave</span></div>
+      <div class="clanes" style="height:${p.lanes * 24}px">${lanes}<div class="cbars">${bars}<div class="cnow" style="left:${(here / total) * 100}%"></div></div></div>
+      <div class="cgrid">
+        <ol class="csteps mac-only">${r.steps.map((x, i) => `<li class="${i < run.idx ? "done" : i === run.idx ? "now" : ""}" data-goto="${i}"><b>${i < run.idx ? "✓" : i + 1}</b>${esc(x.text)}</li>`).join("")}</ol>
+        <div class="cmain">
+          ${tms.length ? `<div class="ctimers">${tms.map(t => `<div class="ctimer${t.done ? " done" : ""}"><b>${t.done ? "Done" : Run.mmss(t.left)}</b><small>${esc(t.label)}</small>
+            <span class="tbtns">${t.done ? `<button data-tclear="${esc(t.step)}">OK</button>` : ""}<button data-tplus="${esc(t.step)}">+1 min</button></span></div>`).join("")}</div>` : ""}
+          ${cueList.map(c => `<div class="cue"><span>${esc(c.text)}</span><button data-cuedone="${esc(c.step)}">Done</button></div>`).join("")}
+          ${tms.filter(t => !t.done && (s.after || []).includes(t.step)).map(t => `<div class="banner waitfor">Wait for <b>${esc(t.label)}</b>: ${Run.mmss(t.left)} to go. Tidy up or get the next things ready meanwhile.</div>`).join("")}
+          ${s.taste ? `<div class="tastehead">Taste checkpoint</div>` : ""}
+          <div class="stepbig">${esc(s.text)}</div>
+          ${s.timer && !run.timers.some(t => t.step === s.id) ? `<button class="btn ghost tstart" data-action="starttimer">Start the ${s.timer.minutes} min timer now</button>` : ""}
+          ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
+          ${s.taste ? `<div class="taste big"><b>${esc(s.taste.do)}</b><div class="quiet">Notice: ${esc(s.taste.notice)}</div>
+            ${run.tasted.includes(s.id) ? `<div class="small ok">Tasted ✓</div>` : `<button class="btn ghost small-btn" data-action="tasted">I tasted it</button>`}</div>` : ""}
+          <div class="nav2"><button class="btn ghost" data-action="stepback"${run.idx === 0 ? " disabled" : ""}>‹ Back</button>
+            ${run.idx < n - 1 ? `<button class="btn" data-action="stepnext">Next step</button>` : `<button class="btn" data-action="finishcook">Finish</button>`}</div>
+          <p class="small quiet">${s.minutes} min · ${s.kind === "waiting" ? "cooks by itself" : "hands on"}</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+
+// ---- finishing (mockup 7) and the Journal ----
+const STARS = n => [1, 2, 3, 4, 5].map(i => `<button class="star${i <= (n || 0) ? " on" : ""}" data-star="${i}" aria-label="${i} star${i > 1 ? "s" : ""}">★</button>`).join("");
+export function finishView(f) {
+  if (!f) return `<header class="mhead"><h1>Done</h1></header><section class="card"><p class="quiet">Nothing to finish. <a href="#/cook">Cook</a>.</p></section>`;
+  const r = f.recipe;
+  const lvl = row => `<div class="seg mini">${LEVELS.map(l => `<button data-flevel="${esc(row.id)}:${l}" class="${row.to === l ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  return `
+    <header class="mhead"><h1>Done. How was it?</h1></header>
+    <p class="small quiet rsum">${esc(r.title)}</p>
+    <div class="stars">${STARS(f.rating)}</div>
+    <input id="mealnote" value="${esc(f.note || "")}" maxlength="300" placeholder="What would you change? (optional)">
+    <p class="small quiet">Kept in your Journal. From Stage 5, CupboardCalc will answer with the idea behind it.</p>
+    <h2 class="s">What you used <em>change anything that's wrong</em></h2>
+    <div class="loc">${f.rows.length ? f.rows.map(row => `<div class="used"><span>${esc(row.name)}<small class="quiet">${esc(row.amount === "count" ? `had ${row.from}` : `was ${row.from}`)}</small></span>
+      ${row.amount === "count" ? `<div class="step"><button data-frow="${esc(row.id)}" data-fdelta="-1">−</button><b>${row.to}</b><button data-frow="${esc(row.id)}" data-fdelta="1">+</button></div>` : lvl(row)}</div>`).join("")
+      : `<div class="used quiet small">Nothing from the kitchen to take off.</div>`}</div>
+    ${f.leftovers.portions > 0 ? `<div class="card leftcard"><b>Leftovers: ${f.leftovers.portions} portion${f.leftovers.portions > 1 ? "s" : ""}</b>
+      <p class="small quiet">Into the ${f.leftovers.freeze ? "freezer" : "fridge"}${f.leftovers.freeze ? "" : `, good for ${esc(r.storage?.days || 3)} days`}. ${esc(r.storage?.reheat || "")}</p>
+      <div class="chips"><button class="pill${f.leftovers.freeze ? "" : " on"}" data-lfreeze="0">Fridge</button><button class="pill${f.leftovers.freeze ? " on" : ""}" data-lfreeze="1">Freezer</button><button class="pill${f.leftovers.portions ? "" : " on"}" data-lnone>None left</button></div></div>` : ""}
+    <div class="row end"><button class="btn ghost" data-action="finishskip">Skip the kitchen</button><button class="btn" data-action="finishsave">Update the kitchen</button></div>`;
+}
+
+export function journalView(j, { fmtDate = d => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) } = {}) {
+  const stars = n => (n ? "★".repeat(n) + "☆".repeat(5 - n) : "");
+  return `
+    <header class="mhead"><h1>Journal</h1></header>
+    ${j.meals.length ? j.meals.map(m => `<section class="card meal">
+      <div class="spread"><div><div class="cu">${esc(m.cuisine || "")} · ${esc(fmtDate(m.at))}</div><h3>${esc(m.title)}</h3></div><span class="mstars">${stars(m.rating)}</span></div>
+      ${m.lesson ? `<span class="lesson">Lesson · ${esc(m.lesson)}</span>` : ""}
+      ${m.note ? `<p class="small">"${esc(m.note)}"</p>` : ""}
+      <p class="small quiet">${m.logged ? "Cooked without CupboardCalc" : `${m.minutes ? `${m.minutes} min · ` : ""}${m.people} ${m.people === 1 ? "person" : "people"}${m.leftovers ? ` · ${m.leftovers} leftover portion${m.leftovers > 1 ? "s" : ""}` : ""}`}</p>
+      ${m.recipe ? `<button class="btn ghost small-btn" data-again="${esc(m.recipeId)}">Cook again</button>` : ""}
+    </section>`).join("") : `<section class="card"><p class="quiet">Nothing cooked yet. Meals you finish in CupboardCalc appear here, with your rating and what you'd change.</p></section>`}
+    ${j.notYet.length ? `<h2 class="s">Recipes you haven't cooked yet</h2>${j.notYet.map(e => `<section class="card meal"><div class="spread"><div><div class="cu">${esc(e.recipe.cuisine || "")}</div><h3>${esc(e.recipe.title)}</h3></div><button class="btn ghost small-btn" data-again="${esc(e.id)}">Cook it</button></div></section>`).join("")}` : ""}`;
+}
+
+// ---- choosing the recipe model (docs/16 step 3d) ----
+const MODEL_NAME = Object.fromEntries(MODELS.map(([id, label]) => [id, label]));
+function miniRecipe(r) {
+  return `<div class="small quiet">${esc(r.cuisine)} · ${r.total_minutes} min · ${r.people} × ${r.nights} night${r.nights > 1 ? "s" : ""}</div>
+    <h3>${esc(r.title)}</h3><span class="lesson">Lesson · ${esc(r.lesson?.name || "")}</span>
+    <div class="field">INGREDIENTS</div><ul class="mini">${r.ingredients.map(i => `<li>${esc(i.name)} <span class="quiet">${esc(i.amount)}</span>${i.to_buy ? ` <small class="buy">to buy</small>` : ""}</li>`).join("")}</ul>
+    <div class="field">STEPS</div><ol class="mini">${r.steps.map(st => `<li>${esc(st.text)} <span class="quiet">(${st.minutes} min)</span>${st.why ? `<div class="why"><b>Why?</b> ${esc(st.why)}</div>` : ""}${st.taste ? `<div class="taste"><b>Taste:</b> ${esc(st.taste.do)} <span class="quiet">${esc(st.taste.notice)}</span></div>` : ""}</li>`).join("")}</ol>
+    ${r.storage ? `<p class="small quiet">Keeps ${esc(r.storage.days)} days: ${esc(r.storage.reheat)}</p>` : ""}`;
+}
+export function compareView(c, { est, left, hasKey, stockCount, confirming }) {
+  const head = `<header class="mhead"><h1>Compare recipe models</h1></header>`;
+  if (!c || c.phase === "intro") return `${head}
+    <section class="card">
+      <p>Five requests on your real kitchen, each a different cuisine and wish. For each, one idea; then <b>Haiku, Sonnet and Opus each write the full recipe</b> for it. You see them as A, B and C in a shuffled order, mark each <i>good enough</i> or not, and pick the best. Then CupboardCalc shows which was which and suggests the cheapest one that was good enough at least 4 times in 5.</p>
+      <p><b>Cost: typically ${esc(fmtGbp(est.typical.gbp))}, at most ${esc(fmtGbp(est.most.gbp))}</b>, from this month's ${esc(fmtGbp(left))} left. Opus is most of it.</p>
+      ${!hasKey ? `<div class="banner">Add your API key in Settings › AI first.</div>` : stockCount < 5 ? `<div class="banner">Put your real kitchen in first (at least 5 items, ideally a receipt's worth), so the recipes are cooked from your own food.</div>` : ""}
+      ${confirming ? `<div class="banner"><b>This spends up to ${esc(fmtGbp(est.most.gbp))}</b> (typically ${esc(fmtGbp(est.typical.gbp))}). Run it?</div>
+        <div class="row"><button class="btn" data-action="cmprun">Yes, run it</button><button class="btn ghost" data-action="cmpcancel">Not now</button></div>`
+      : `<button class="btn" data-action="cmpask"${!hasKey || stockCount < 5 ? " disabled" : ""}>Run the comparison…</button>`}
+    </section>`;
+  if (c.phase === "running" || c.phase === "paused") {
+    const done = c.rounds.reduce((n, r) => n + Object.keys(r.recipes || {}).length, 0);
+    return `${head}<section class="card">
+      ${c.phase === "running" ? `<div class="spinner"></div><p class="center">Writing recipe ${Math.min(15, done + 1)} of 15…</p><p class="small quiet center">A few minutes in all. Keep CupboardCalc open.</p>`
+        : `<p>Stopped at ${done} of 15${c.error ? `: ${esc(c.error)}` : ""}. Nothing already written is lost.</p><div class="row"><button class="btn" data-action="cmpcontinue">Carry on</button><button class="btn ghost" data-action="cmpjudge"${done ? "" : " disabled"}>Judge what's there</button></div>`}
+      <ol>${c.rounds.map(r => `<li>${esc(r.label)} · ${esc(r.cuisine)}${r.idea ? `: <i>${esc(r.idea.title)}</i>` : ""} <span class="quiet">${Object.keys(r.recipes || {}).length}/3</span></li>`).join("")}</ol>
+      <p class="small quiet">Spent so far: ${esc(fmtGbp(c.spentGbp || 0))}</p></section>`;
+  }
+  if (c.phase === "judging") {
+    const r = c.rounds[c.idx], order = r.order;
+    const tabs = c.rounds.map((x, i) => `<button class="pill${i === c.idx ? " on" : ""}" data-cmpgo="${i}">${i + 1}${x.judged?.best ? " ✓" : ""}</button>`).join("");
+    const card = (m, i) => { const got = r.recipes?.[m]; const L = "ABC"[i];
+      if (!got) return `<div class="card cmpcard"><h3>${L}</h3><p class="quiet">Not written yet.</p></div>`;
+      const good = r.judged?.good?.[m];
+      return `<div class="card cmpcard${r.judged?.best === m ? " best" : ""}"><div class="spread"><b class="cmpletter">${L}</b>${got.error ? "" : `<button class="pill${r.judged?.best === m ? " on" : ""}" data-cmpbest="${m}">Best</button>`}</div>
+        ${got.error ? `<p class="miss">Didn't pass CupboardCalc's checks twice: ${esc(got.error)}</p><p class="small quiet">Counts as not good enough.</p>` : `${miniRecipe(got.recipe)}
+        <div class="chips"><button class="pill${good === true ? " on" : ""}" data-cmpgood="${m}:1">Good enough</button><button class="pill${good === false ? " on" : ""}" data-cmpgood="${m}:0">Not good enough</button></div>`}</div>`; };
+    return `${head}<div class="chips">${tabs}</div>
+      <h2 class="s">${esc(r.label)} · ${esc(r.cuisine)} <em>${r.idea ? esc(r.idea.title) : ""}</em></h2>
+      <div class="cmpgrid">${order.map(card).join("")}</div>
+      <div class="row end">${c.idx > 0 ? `<button class="btn ghost" data-cmpgo="${c.idx - 1}">‹ Previous</button>` : ""}${c.idx < c.rounds.length - 1 ? `<button class="btn" data-cmpgo="${c.idx + 1}">Next ›</button>` : ""}
+        ${Cmp.allJudged(c.rounds) ? `<button class="btn" data-action="cmpreveal">Reveal</button>` : `<span class="small quiet">Mark every recipe and pick a best in each to reveal.</span>`}</div>`;
+  }
+  const sum = Cmp.summary(c.rounds);
+  return `${head}<section class="card">
+    <table class="rt"><tr><th>Model</th><th>Best</th><th>Good enough</th><th>Failed checks</th><th>Cost</th></tr>
+    ${sum.list.map(x => `<tr${x.model === sum.pick ? ' class="ask"' : ""}><td><b>${esc(MODEL_NAME[x.model])}</b></td><td>${x.best}</td><td>${x.good} of ${x.n}</td><td>${x.failed}</td><td>${esc(fmtGbp(x.gbp))}</td></tr>`).join("")}</table>
+    <p><b>Suggestion: ${esc(MODEL_NAME[sum.pick])}</b>, the cheapest that was good enough at least 4 times in 5${sum.list.find(x => x.model === sum.pick).good / Math.max(1, sum.list.find(x => x.model === sum.pick).n) < Cmp.GOOD_ENOUGH_SHARE ? " (none reached 4 in 5, so the one good enough most often)" : ""}.</p>
+    <div class="row"><button class="btn" data-cmpuse="${sum.pick}">Use ${esc(MODEL_NAME[sum.pick])} for recipes</button>${sum.list.filter(x => x.model !== sum.pick).map(x => `<button class="btn ghost" data-cmpuse="${x.model}">Use ${esc(MODEL_NAME[x.model])}</button>`).join("")}</div>
+    <p class="small quiet">Total spent: ${esc(fmtGbp(c.spentGbp || 0))}.</p></section>
+    <h2 class="s">Cook one of them</h2>
+    ${c.rounds.map((r, ri) => `<section class="card"><b>${esc(r.label)}</b>: ${r.order.map((m, i) => r.recipes?.[m]?.recipe ? `<button class="linkbtn" data-cmpcook="${ri}:${m}">${"ABC"[i]} (${esc(MODEL_NAME[m])})</button>` : "").join(" ")}</section>`).join("")}
+    <button class="btn ghost" data-action="cmpreset">Start a new comparison</button>`;
+}
+
+// ---- the fridge check and "I cooked…" (docs/17) ----
+export function fridgeCheckSheet(rows) {
+  return `<h2 class="sheet-title">Still good?</h2><p class="small quiet">Past their usual life. One tap each.</p>
+    <div class="loc">${rows.length ? rows.map(r => `<div class="used"><span>${esc(r.name)}${r.addedAt ? `<small class="quiet">in since ${esc(ago(r.addedAt))}</small>` : ""}</span>
+      <span class="chips tight"><button class="pill" data-fc="${esc(r.id)}:still">Still good</button><button class="pill" data-fc="${esc(r.id)}:now">Going off</button><button class="pill" data-fc="${esc(r.id)}:gone">Gone</button></span></div>`).join("")
+      : `<div class="used quiet small">All checked. Thanks.</div>`}</div>
+    <div class="row end"><button class="btn" data-close>Done</button></div>`;
+}
+
+const rowCtl = (r, attr) => r.amount === "count"
+  ? `<div class="step"><button data-${attr}="${esc(r.id)}:-1">−</button><b>${r.to}</b><button data-${attr}="${esc(r.id)}:1">+</button></div>`
+  : `<div class="seg mini">${LEVELS.map(l => `<button data-${attr}lvl="${esc(r.id)}:${l}" class="${r.to === l ? "on" : ""}">${l}</button>`).join("")}</div>`;
+export function cookedSheet(c, { aiReady }) {
+  if (c.phase === "ask") return `<h2 class="sheet-title">I cooked…</h2>
+    <form id="cookedform"><textarea id="cookedtext" rows="2" maxlength="300" placeholder="e.g. pasta with the mushrooms, 2 eggs and a load of the feta">${esc(c.text || "")}</textarea>
+    <p class="small quiet">One line, typed or dictated. CupboardCalc works out what you used; you check it.</p>
+    <div class="row end"><button type="button" class="btn ghost" data-action="cookedhand">Tick it myself</button><button class="btn"${aiReady ? "" : " disabled"}>Work it out</button></div>
+    ${aiReady ? "" : `<p class="small quiet">AI is off (no key, or the month's cap reached): tick it yourself instead.</p>`}</form>`;
+  if (c.phase === "thinking") return `<h2 class="sheet-title">I cooked…</h2><div class="spinner"></div><p class="quiet center">Working out what you used…</p>`;
+  const rows = c.rows.filter(r => c.hand || true);
+  return `<h2 class="sheet-title">I cooked…</h2>
+    ${c.hand ? `<label class="field">WHAT WAS IT?<input id="cookedtitle" value="${esc(c.title || "")}" maxlength="80" placeholder="e.g. Mushroom pasta"></label>` : `<p class="small"><b>${esc(c.title)}</b>${c.cuisine ? ` · logged as ${esc(c.cuisine)}, so the rotation knows` : ""}</p>`}
+    <h2 class="s">${c.hand ? "Change what you used" : "CupboardCalc thinks you used"} <em>${c.hand ? "" : "tick or fix"}</em></h2>
+    <div class="loc">${rows.length ? rows.map(r => `<div class="used${r.keep ? "" : " off"}"><span>${esc(r.name)}<small class="quiet">${r.amount === "count" ? `had ${r.from}` : `was ${r.from}`}</small></span>
+      <span class="row tight">${rowCtl(r, "cr")}${c.hand ? "" : `<button class="okbox${r.keep ? (r.sure ? "" : " ask") : " no"}" data-crkeep="${esc(r.id)}">${r.keep ? (r.sure ? "✓" : "?") : "✗"}</button>`}</span></div>`).join("")
+      : `<div class="used quiet small">${c.hand ? "Nothing in this kitchen to change." : "Nothing to change in the kitchen."}</div>`}</div>
+    ${c.hand ? "" : `<p class="small quiet">"?" means CupboardCalc guessed the amount: fix it if it's wrong. Tap a mark to leave that change out.${c.gbp != null ? ` Worked out for ${esc(fmtGbp(c.gbp))}.` : ""}</p>`}
+    <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="cookedsave">Confirm</button></div>`;
+}
