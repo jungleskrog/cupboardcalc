@@ -50,3 +50,19 @@ test("minutes left follow the step, and times read as m:ss", () => {
   assert.equal(Run.minutesLeft(Run.goTo(r, 3)), 2);
   assert.equal(Run.mmss(222), "3:42");
 });
+
+test("where am I: the plan by the clock, pauses, being behind, and lining the plan up", () => {
+  let r = Run.startRun(recipe, T0);   // plan: s1 0-5 (you), s2 5-15 cooking, s3 5-9 (you), s4 15-17 (you)
+  let c = Run.clock(r, T0 + 3 * 60e3);
+  assert.equal(c.doing.id, "s1"); assert.equal(c.doing.left, 2); assert.equal(c.next.id, "s2"); assert.equal(c.next.in, 2);
+  c = Run.clock(r, T0 + 7 * 60e3);
+  assert.equal(c.doing.id, "s3"); assert.deepEqual(c.cooking.map(x => [x.id, x.left]), [["s2", 8]]);
+  assert.equal(c.drift, 2, "still on step 1 at 7 minutes: 2 minutes behind");
+  r = Run.lineUp(r, T0 + 7 * 60e3);
+  assert.equal(Math.round(Run.planMinutes(r, T0 + 7 * 60e3)), 0, "lined up: the clock reads step 1's start");
+  r = Run.pause(r, T0 + 8 * 60e3);
+  assert.equal(Math.round(Run.planMinutes(r, T0 + 20 * 60e3)), 1, "paused: the plan's clock stops");
+  r = Run.resume(r, T0 + 20 * 60e3);
+  assert.equal(Math.round(Run.planMinutes(r, T0 + 22 * 60e3)), 3);
+  assert.equal(Run.clock(Run.startRun(recipe, T0), T0 + 30 * 60e3).done, true);
+});

@@ -187,3 +187,9 @@ test("herbs and spices: common dried ones are assumed when the setting is on; fr
   assert.deepEqual(checkRecipe(r, { state, place: "home", opts: { ...opts, spices: true }, kit: K.DEFAULT_KIT }).problems, []);
   assert.ok(checkRecipe(r, { state, place: "home", opts: { ...opts, spices: false }, kit: K.DEFAULT_KIT }).problems.some(p => /Smoked paprika/.test(p)));
 });
+
+test("recipes prefer ready-made or frozen versions the cook already has", () => {
+  const { state } = kitchen();
+  const rr = C.recipeRequest({ idea: { title: "x", cuisine: "Spanish", one_line: "y" }, stock: C.stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 } });
+  assert.match(rr.system, /Ready-made first: .*crispy potato slices/);
+});

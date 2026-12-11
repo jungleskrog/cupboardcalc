@@ -356,3 +356,6 @@ p.big { font-family: var(--serif); font-size: 26px; margin: 6px 0; }
 small.est { color: var(--quiet); font-style: italic; }
 /* while a sheet is open, the undo notice moves to the top so it doesn't cover the sheet */
 .sheet.open + .toast { bottom: auto; top: calc(14px + var(--safe-t)); }
+
+/* where am I (D82) */
+.whereami { margin: 0 0 14px; padding: 11px 14px; } .whereami p { margin: 6px 0 0; } .whereami .pill { padding: 4px 10px; }

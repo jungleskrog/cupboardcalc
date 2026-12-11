@@ -69,3 +69,37 @@ export function answer(run, kind, i) {
 }
 export const answered = (run, kind) => (run.answered || {})[`${kind}:${step(run).id}`] || null;
 export const skipPredict = run => ({ ...run, answered: { ...(run.answered || {}), [`predict:${step(run).id}`]: { kind: "predict", skipped: true } } });
+
+// ---- "Where am I?": the plan by the clock (D82) ----
+/** Minutes into the plan by the clock: since starting, minus pauses, minus any "line the plan up with me" shift. */
+export function planMinutes(run, now = Date.now()) {
+  const paused = (run.pausedTotal || 0) + (run.pausedAt ? now - run.pausedAt : 0);
+  return Math.max(0, (now - run.startedAt - paused) / 60e3 - (run.offset || 0));
+}
+export const pause = (run, now = Date.now()) => (run.pausedAt ? run : { ...run, pausedAt: now });
+export const resume = (run, now = Date.now()) => (!run.pausedAt ? run : { ...run, pausedTotal: (run.pausedTotal || 0) + (now - run.pausedAt), pausedAt: null });
+/** Re-time the plan from the step the cook is on: the clock now reads that step's planned start. */
+export function lineUp(run, now = Date.now()) {
+  const here = plan(run).rows.find(r => r.id === step(run).id)?.start ?? 0;
+  return { ...run, offset: (run.offset || 0) + (planMinutes(run, now) - here) };
+}
+
+/**
+ * What the plan says at this moment: the hands-on step to be doing, things cooking by themselves (with minutes
+ * left), the next thing to start, and how far the cook is from the plan (minutes; + behind, − ahead).
+ */
+export function clock(run, now = Date.now()) {
+  const p = plan(run), t = planMinutes(run, now), steps = run.recipe.steps;
+  const byId = new Map(steps.map(s => [s.id, s]));
+  const active = p.rows.filter(r => r.start <= t + 1e-9 && t < r.end);
+  const doing = active.find(r => r.kind === "active") || null;
+  const cooking = active.filter(r => r.kind === "waiting").map(r => ({ id: r.id, text: byId.get(r.id).timer?.label || byId.get(r.id).text, left: Math.ceil(r.end - t) }));
+  const next = p.rows.filter(r => r.start > t + 1e-9).sort((a, b) => a.start - b.start)[0] || null;
+  const mine = p.rows.find(r => r.id === step(run).id);
+  const drift = mine ? Math.round(mine.end < t ? t - mine.end : mine.start > t ? -(mine.start - t) : 0) : 0;
+  return {
+    minutes: t, total: p.total, done: t >= p.total, paused: !!run.pausedAt,
+    doing: doing && { id: doing.id, index: steps.findIndex(s => s.id === doing.id), text: byId.get(doing.id).text, left: Math.ceil(doing.end - t) },
+    cooking, next: next && { id: next.id, text: byId.get(next.id).text, in: Math.ceil(next.start - t) }, drift,
+  };
+}

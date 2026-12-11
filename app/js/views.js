@@ -393,7 +393,7 @@ export function recipeView(session, { products, avail = null, friendLabel = "You
         ${s.cue ? `<div class="small cuechip">⏰ ${esc(s.cue.text)}</div>` : ""}
         ${s.friend ? `<div class="small herrule"><span class="friend">${esc(friendLabel)} rule</span> ${esc(s.friend.text)}</div>` : ""}
         ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}${s.map_id ? ` <a class="maplink" href="#/map/${esc(s.map_id)}">on the map ›</a>` : ""}</div>` : ""}
-        ${s.taste ? `<div class="taste"><b>Taste:</b> ${esc(s.taste.do)} <span class="quiet">Notice: ${esc(s.taste.notice)}</span></div>` : ""}
+        ${s.taste ? `<div class="taste"><b>Taste:</b> ${esc(s.taste.do)} <span class="quiet">Notice: ${esc(String(s.taste.notice).replace(/^notice:?\s*/i, ""))}</span></div>` : ""}
       </li>`).join("")}</ol>
     </section>
     <div class="row end">${session.fromJournal ? `<a class="btn ghost" href="#/journal">‹ Journal</a>` : `<a class="btn ghost" href="#/cook">‹ Back to ideas</a>`}<button class="btn" data-action="startcook">Start cooking</button></div>`;
@@ -403,7 +403,7 @@ export function recipeView(session, { products, avail = null, friendLabel = "You
 export function cookingView(run, now = Date.now(), { wake, friendLabel = "Your friend's" } = {}) {
   if (!run) return `<section class="card"><p>Nothing cooking. <a href="#/cook">Make me a meal</a>.</p></section>`;
   const r = run.recipe, s = Run.step(run), n = r.steps.length, p = Run.plan(run);
-  const here = p.rows.find(x => x.id === s.id)?.start ?? 0, total = p.total || 1;
+  const ck = Run.clock(run, now), here = Math.min(ck.minutes, p.total), total = p.total || 1;
   const laneLabel = i => (i === 0 ? "You" : `Pan ${i}`);
   const lanes = Array.from({ length: p.lanes }, (_, i) => `<div class="lane" style="top:${i * 24}px"><span>${laneLabel(i)}</span></div>`).join("");
   const bars = p.rows.map(row => { const st = r.steps.find(x => x.id === row.id); const w = (row.end - row.start) / total;
@@ -415,6 +415,15 @@ export function cookingView(run, now = Date.now(), { wake, friendLabel = "Your f
       <div class="ctop"><span>Step ${run.idx + 1} of ${n} · ${Run.minutesLeft(run)} min left</span><span>${wake ? "Screen stays on" : ""}<button class="xbtn" data-action="leavecook" aria-label="Leave">✕</button></span></div>
       <div class="ctitle mac-only">${esc(r.title)} <span class="quiet small">· <span class="kbd">space</span> next · <span class="kbd">←</span> back · <span class="kbd">esc</span> leave</span></div>
       <div class="clanes" style="height:${p.lanes * 24}px">${lanes}<div class="cbars">${bars}<div class="cnow" style="left:${(here / total) * 100}%"></div></div></div>
+      <div class="card whereami">
+        <div class="spread"><b>${Math.floor(ck.minutes)} min in</b><span class="small quiet">of about ${Math.round(ck.total)}${ck.paused ? " · paused" : ""}</span>
+          <button class="pill" data-action="${ck.paused ? "resumecook" : "pausecook"}">${ck.paused ? "Resume" : "Pause"}</button></div>
+        ${ck.done ? `<p class="small">That's the planned time. Finish when it's ready.</p>` : `
+        ${ck.doing ? `<p class="small">The plan says: <b>${esc(ck.doing.text)}</b> <span class="quiet">(${ck.doing.left} min left)</span>${ck.doing.index !== run.idx ? ` <button class="linkbtn" data-action="gotoplan">Go to it</button>` : ""}</p>` : ""}
+        ${ck.cooking.length ? `<p class="small">Cooking: ${ck.cooking.map(c => `${esc(c.text)} <span class="quiet">(${c.left} min left)</span>`).join(" · ")}</p>` : ""}
+        ${ck.next ? `<p class="small quiet">Next: ${esc(ck.next.text)}, in ${ck.next.in} min</p>` : ""}
+        ${Math.abs(ck.drift) >= 2 && !(ck.drift < 0 && Run.timers(run, now).some(t => !t.done && (s.after || []).includes(t.step))) ? `<p class="small">You're about ${Math.abs(ck.drift)} min ${ck.drift > 0 ? "behind" : "ahead of"} the plan. That's fine. <button class="linkbtn" data-action="lineup">Line the plan up with me</button></p>` : ""}`}
+      </div>
       <div class="cgrid">
         <ol class="csteps mac-only">${r.steps.map((x, i) => `<li class="${i < run.idx ? "done" : i === run.idx ? "now" : ""}" data-goto="${i}"><b>${i < run.idx ? "✓" : i + 1}</b>${esc(x.text)}</li>`).join("")}</ol>
         <div class="cmain">
@@ -435,9 +444,9 @@ export function cookingView(run, now = Date.now(), { wake, friendLabel = "Your f
           ${s.friend && !(s.predict && !Run.answered(run, "predict")) ? `<div class="card herrule"><span class="friend">${esc(friendLabel)} rule</span> ${esc(s.friend.text)}</div>` : ""}
           ${s.taste && !(s.predict && !Run.answered(run, "predict")) ? `<div class="taste big"><b>${esc(s.taste.do)}</b>
             ${s.taste.options ? (() => { const a = Run.answered(run, "taste");
-              return a ? `<div class="small ${a.right ? "ok" : "miss"}">${a.right ? "✓ Yes" : `Most people notice: ${esc(s.taste.options[s.taste.answer])}`}</div><div class="quiet">${esc(s.taste.notice)}</div>`
+              return a ? `<div class="small ${a.right ? "ok" : "miss"}">${a.right ? "✓ Yes" : `Most people notice: ${esc(s.taste.options[s.taste.answer])}`}</div><div class="quiet">${esc(String(s.taste.notice).replace(/^notice:?\s*/i, ""))}</div>`
                 : `<div class="quiet">What changed?</div><div class="chips">${s.taste.options.map((o, i) => `<button class="pill" data-tans="${i}">${esc(o)}</button>`).join("")}</div>`; })()
-            : `<div class="quiet">Notice: ${esc(s.taste.notice)}</div>${run.tasted.includes(s.id) ? `<div class="small ok">Tasted ✓</div>` : `<button class="btn ghost small-btn" data-action="tasted">I tasted it</button>`}`}</div>` : ""}
+            : `<div class="quiet">Notice: ${esc(String(s.taste.notice).replace(/^notice:?\s*/i, ""))}</div>${run.tasted.includes(s.id) ? `<div class="small ok">Tasted ✓</div>` : `<button class="btn ghost small-btn" data-action="tasted">I tasted it</button>`}`}</div>` : ""}
           <div class="nav2"><button class="btn ghost" data-action="stepback"${run.idx === 0 ? " disabled" : ""}>‹ Back</button>
             ${run.idx < n - 1 ? `<button class="btn" data-action="stepnext">Next step</button>` : `<button class="btn" data-action="finishcook">Finish</button>`}</div>
           <p class="small quiet">${s.minutes} min · ${s.kind === "waiting" ? "cooks by itself" : "hands on"}</p>

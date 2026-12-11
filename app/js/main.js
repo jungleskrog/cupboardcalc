@@ -656,6 +656,10 @@ async function main() {
       if (d.tplus) return cookAction(r => Run.addMinute(r, d.tplus));
       if (d.cuedone) return cookAction(r => Run.doneCue(r, d.cuedone));
       if (d.action === "leavecook") { location.hash = "#/cook"; return; }
+      if (d.action === "pausecook") return cookAction(r => Run.pause(r));
+      if (d.action === "resumecook") return cookAction(r => Run.resume(r));
+      if (d.action === "lineup") return cookAction(r => Run.lineUp(r));
+      if (d.action === "gotoplan") { const ck = Run.clock(run); if (ck.doing) return cookAction(r => Run.goTo(r, ck.doing.index)); return; }
       if (d.action === "finishcook") return finishCooking();
     }
     if (d.action === "startcook") return startCooking();

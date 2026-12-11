@@ -291,6 +291,9 @@ try {
     if (bg !== "rgb(18, 21, 18)") throw new Error("not dark: " + bg);
     if (await evaluate("getComputedStyle(document.querySelector('.tabbar')).display") !== "none") throw new Error("tab bar showing");
     await click("[data-cuedone]"); await until("!document.querySelector('.cue')");
+    await until("(t => t.includes('0 min in') && t.includes('The plan says'))(document.querySelector('.whereami').textContent)");
+    await click("[data-action=pausecook]"); await until("document.querySelector('.whereami').textContent.includes('paused')");
+    await click("[data-action=resumecook]"); await until("!document.querySelector('.whereami').textContent.includes('paused')");
   });
   await check("predict first: the step stays hidden until answered, then says right or not", async () => {
     await click("[data-action=stepnext]");
