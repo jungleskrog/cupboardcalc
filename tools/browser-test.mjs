@@ -319,6 +319,14 @@ try {
     await click("[data-tans='0']");
     await until("document.querySelector('.taste .miss')?.textContent.includes('Brighter, lighter')");
   });
+  await check("Ask while cooking: a quick question answered in a sheet, without leaving the step", async () => {
+    api.queue = [msg({ reply: "Leave it another minute: it'll release once the crust forms.", map_id: "technique.searing" })];
+    await click("[data-action=askcook]"); await until("document.querySelector('#asktext')");
+    await evaluate("document.querySelector('#asktext').value = 'It is sticking, what now?'; document.querySelector('#askform').requestSubmit(); true");
+    await until("document.querySelector('.sheet').innerText.includes('release once the crust forms')");
+    await click(".sheet [data-close]");
+    if (!(await evaluate("location.hash === '#/cooking'"))) throw new Error("left the cooking screen");
+  });
   await check("leaving keeps the meal: Cook offers to carry on, at the same step", async () => {
     await click("[data-action=leavecook]");
     await until("document.querySelector('.banner.resume')");
@@ -440,7 +448,8 @@ try {
     await until("document.querySelector(\"[data-sc='p-rice:some'].on\")");
     await click(".sheet [data-close]");
     await until("document.querySelector('.cols4 .item[data-pid=p-rice] .lvl[aria-label=some]')");
-    await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('[data-spices].on')");
+    await evaluate("location.hash = '#/settings'; true"); await until("document.querySelector('[data-spices].on') && document.querySelector('[data-portion=hearty].on')");
+    await click("[data-portion=big]"); await until("document.querySelector('[data-portion=big].on')");
   });
   await check("shopping list: out items appear by themselves, add by hand, tick off; Inspire me adds something new", async () => {
     await openKitchen();
@@ -513,8 +522,13 @@ try {
     await until("document.querySelector(\"[data-flevel='p-feta:low']\")?.classList.contains('on')");
     api.queue = [msg({ reply: "Richness wants acid: more lemon at the end lifts it.", map_id: "principle.acid-brightens" })];
     await click("[data-action=finishsave]");
-    await until("location.hash === '#/journal' && document.querySelector('main').innerText.includes('★★★★☆')");
-    await until("document.querySelector('main').innerText.includes('Richness wants acid')");
+    await until("location.hash.startsWith('#/chat/') && document.querySelector('.chat').innerText.includes('Richness wants acid')");
+    api.queue = [msg({ reply: "Then it was turned before the crust formed: wait until it lets go by itself.", map_id: "technique.searing" })];
+    await evaluate("document.querySelector('#chattext').value = 'The tofu stuck when I turned it, what did I do wrong?'; document.querySelector('#chatform').requestSubmit(); true");
+    await until("document.querySelectorAll('.bubble.cook').length === 1 && document.querySelector('.chat').innerText.includes('wait until it lets go')");
+    await sleep(200); await shot("33-mac-chat");
+    await evaluate("location.hash = '#/journal'; true");
+    await until("document.querySelector('main').innerText.includes('★★★★☆') && document.querySelector('main').innerText.includes('Richness wants acid') && document.querySelector('a[href^=\\'#/chat/\\']')");
     const j = await evaluate("document.querySelector('main').innerText");
     if (!/Feta and aubergine traybake/.test(j) || !/★★★★☆/.test(j) || !/More lemon next time/.test(j)) throw new Error(j.slice(0, 300));
     await evaluate("location.hash = '#/kitchen'; true");

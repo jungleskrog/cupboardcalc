@@ -19,6 +19,7 @@ import * as Cmp from "./compare.js";
 import * as U from "./upkeep.js";
 import * as L from "./learn.js";
 import * as N from "./notebook.js";
+import * as Ch from "./chat.js";
 
 const TABS = [["kitchen", "Kitchen"], ["cook", "Cook"], ["map", "Map"], ["journal", "Journal"], ["settings", "Settings"]];
 const LATER = {};
@@ -140,6 +141,10 @@ async function main() {
       const id = decodeURIComponent(location.hash.split("/").slice(2).join("/")) || plan?.focus || null;
       if (id && plan?.focus !== id) plan = { focus: id, text: "" };
       if (full || !document.activeElement?.matches("#plantext")) $("#view").innerHTML = V.planView(plan, { focus: id && map ? map.byId.get(id) : null, aiReady: aiReady(), writing: planWriting });
+    } else if (r === "chat") {
+      const id = decodeURIComponent(location.hash.split("/").slice(2).join("/"));
+      const meal = events.find(e => e.id === id);
+      if (full || !document.activeElement?.matches("#chattext")) $("#view").innerHTML = V.chatView(Ch.thread(events, state.undone, id), { title: meal?.title || "This meal", busy: chatBusy === id, aiReady: aiReady() });
     } else if (r === "review") {
       if (!review && map) { const cards = L.cardSchedule(map, events, state.undone); const due = L.dueCards(cards); review = { queue: due.length ? due : [...cards].sort((a, b) => a.due - b.due).slice(0, 5), idx: 0, shown: false, results: [] }; }
       $("#view").innerHTML = V.reviewView(review);
@@ -160,6 +165,7 @@ async function main() {
   let cardBusy = null;
   let note = null;
   let review = null;
+  let chatBusy = null;                                     // the thread waiting for a reply
   let plan = await store.getMeta("plan", null);            // plan it yourself (per device)
   if (plan?.busy) plan.busy = false;
   let planWriting = false;                                       // the Review session (cards fixed when it starts)                                         // the notebook's add sheet
@@ -273,7 +279,7 @@ async function main() {
   async function reviewChanged() { await savePending(); render(); }
 
   // ---- Make me a meal (docs/16) ----
-  const withPantry = o => ({ ...o, spices: C.cookPrefs(events).spices });   // the herbs-and-spices setting (D77)
+  const withPantry = o => { const pr = C.cookPrefs(events); return { ...o, spices: pr.spices, portionLine: C.portionLine(pr) }; };   // herbs and spices (D77), portions (D87)
   const saveSession = () => store.setMeta("cookSession", session);
   const saveOpts = () => store.setMeta("cookOpts", cookOpts);
   /** One structured call with one retry: `check(data)` returns { ok, problems, value }; a failed check asks again once. */
@@ -305,7 +311,7 @@ async function main() {
     try {
       const cuisines = cuisinesFor();
       const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: cuisines[0] }) : null;
-      const req = C.ideasRequest({ stock, kit: state.kit, opts: withPantry(cookOpts), cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves) });
+      const req = C.ideasRequest({ stock, kit: state.kit, opts: withPantry(cookOpts), cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves), feedback: C.feedbackLines(events.filter(e => !state.undone.has(e.id))) });
       const r = await askChecked({ kind: "ideas", ...req, schema: C.IDEAS_SCHEMA, est: C.IDEAS_EST, maxTokens: 4000, effort: "low",
         check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts, map, allowBuy: C.allowsBuying(cookOpts, stock) }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
       session = { phase: null, opts: { ...cookOpts }, ideas: r.value, picked: 0, gbp: r.gbp, place };
@@ -315,14 +321,14 @@ async function main() {
   async function writeRecipe(gone = []) {
     const idea = session?.ideas?.[session.picked ?? 0];
     if (!idea) return;
-    const opts = withPantry({ ...session.opts, nights: session.opts.nights === "auto" ? "auto" : +session.opts.nights });
+    const opts = withPantry({ ...session.opts, nights: session.opts.nights === "auto" ? Math.max(1, Math.min(3, idea.nights || 1)) : +session.opts.nights });   // the recipe covers the nights its idea said (D84)
     if (gone.length) opts.text = `${opts.text ? opts.text + ". " : ""}Not in the kitchen any more: ${gone.join(", ")}. Leave them out or swap them for something that is there.`;
     const keep = { ...session };
     session = { ...keep, phase: "recipe", error: null }; render();
     try {
       const stock = C.stockContext(state, place);
       const friend = nbook().moves;
-      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)) });
+      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)), feedback: C.feedbackLines(events.filter(e => !state.undone.has(e.id))) });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
         check: d => { const c = checkRecipe(C.fromFlat(d), { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
       session = { ...keep, phase: null, recipe: r.value, notes: r.notes, gbp: r.gbp };
@@ -436,6 +442,25 @@ async function main() {
     } catch (e) { planWriting = false; toast.show(e instanceof AiUnavailable ? e.message : `Couldn't write it up: ${e.message}`); render(); }
   }
 
+  // ---- talking about a meal (D86) ----
+  async function sendChat(threadId, text, { recipe, meal = null, stepIndex = null }) {
+    text = String(text || "").trim(); if (!text || !map) return;
+    await commit([["chat.msg", { thread: threadId, role: "cook", text: text.slice(0, 1500) }]]);
+    chatBusy = threadId; render(); paintAsk();
+    try {
+      const stock = C.stockContext(state, place);
+      const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: Ch.CHAT_SYSTEM, schema: Ch.CHAT_SCHEMA, maxTokens: 2000, effort: "low",
+        content: [{ type: "text", text: Ch.chatText({ recipe, meal, stepIndex, history: Ch.thread(events, state.undone, threadId), stockLines: stock.lines, mapList: L.mapLines(map) }) }],
+        estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 5000, maxOut: 2000 }), kind: "conversation", record: (type, data) => commit([[type, data]]) });
+      const ok = Ch.checkChat(r.data, map);
+      if (ok) await commit([["chat.msg", { thread: threadId, role: "ai", text: ok.reply, map_id: ok.map_id }]]);
+    } catch (e) { toast.show(e instanceof AiUnavailable ? e.message : `Couldn't answer: ${e.message}`); }
+    chatBusy = null; render(); paintAsk();
+  }
+  const mealContext = id => { const meal = events.find(e => e.id === id); const rec = meal?.recipeId ? events.find(e => e.id === meal.recipeId)?.recipe : null; return { meal, recipe: rec }; };
+  const askThread = () => `cook:${run?.recipeEventId || run?.startedAt}`;
+  const paintAsk = () => { if (sheetFor?.kind === "ask") sheet.update(V.askSheet(Ch.thread(events, state.undone, askThread()), { busy: chatBusy === askThread(), aiReady: aiReady() })); };
+
   // ---- the friend's notebook (docs/18 §7) ----
   const paintNote = () => sheet.isOpen && sheetFor?.kind === "note" && sheet.update(V.noteSheet(note, { label: nbook().label }));
   function openNote() { toast.hide(); note = { phase: "paste", text: "" }; sheetFor = { kind: "note" }; sheet.open(V.noteSheet(note, { label: nbook().label }), { closed: () => { sheetFor = null; note = null; } }); setTimeout(() => $("#notetext")?.focus(), 80); }
@@ -546,7 +571,11 @@ async function main() {
     await saveFinishing(); await store.snapshot("before finishing a meal");
     const made = await commit(list, { undoText: touchKitchen ? "Meal saved, kitchen updated" : "Meal saved" });
     const meal = made.find(e => e.type === "meal.cooked");
-    if (meal?.note && aiReady() && map) reflect(meal, f.recipe).catch(e => console.warn("reflect", e));   // in the background; the Journal fills in
+    if (meal?.note && aiReady() && map) {
+      location.hash = `#/chat/${meal.id}`;            // the reply opens a conversation the cook can carry on (D86)
+      chatBusy = meal.id; render();
+      reflect(meal, f.recipe).catch(e => console.warn("reflect", e)).finally(() => { chatBusy = null; render(); });
+    }
   }
   async function reflect(meal, recipe) {
     const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: L.REFLECT_SYSTEM, schema: L.REFLECT_SCHEMA, maxTokens: 1500, effort: "low",
@@ -656,6 +685,7 @@ async function main() {
       if (d.tplus) return cookAction(r => Run.addMinute(r, d.tplus));
       if (d.cuedone) return cookAction(r => Run.doneCue(r, d.cuedone));
       if (d.action === "leavecook") { location.hash = "#/cook"; return; }
+      if (d.action === "askcook") { toast.hide(); sheetFor = { kind: "ask" }; sheet.open(V.askSheet(Ch.thread(events, state.undone, askThread()), { busy: false, aiReady: aiReady() }), { closed: () => { sheetFor = null; } }); setTimeout(() => $("#asktext")?.focus(), 80); return; }
       if (d.action === "pausecook") return cookAction(r => Run.pause(r));
       if (d.action === "resumecook") return cookAction(r => Run.resume(r));
       if (d.action === "lineup") return cookAction(r => Run.lineUp(r));
@@ -687,6 +717,7 @@ async function main() {
     if (d.action === "noteadd") return openNote();
     if (d.action === "planwrite") return writeUpPlan();
     if (d.spices !== undefined && route() === "settings") return commit([["pantry.spices", { on: !C.cookPrefs(events).spices }]], { undoText: "Herbs and spices setting changed" });
+    if (d.portion) { const pr = C.cookPrefs(events); return commit([["cook.portion", { size: d.portion, about: pr.about }]], { undoText: "Portion size changed" }); }
     if (d.coachmodel) return commit([["coach.model", { model: d.coachmodel }]], { undoText: "Coaching model changed" });
     if (note?.phase === "review" && b.closest(".sheet")) {
       if (d.notekeep) { const m = note.moves[+d.notekeep]; m.keep = !m.keep; return paintNote(); }
@@ -815,6 +846,8 @@ async function main() {
     if (f.id === "usedform") return usedQuick(($("#usedtext")?.value || "").trim());
     if (f.id === "noteform") return readNote();
     if (f.id === "planform") return coachPlan();
+    if (f.id === "chatform") { const id = decodeURIComponent(location.hash.split("/").slice(2).join("/")); const t = $("#chattext").value; $("#chattext").value = ""; return sendChat(id, t, mealContext(id)); }
+    if (f.id === "askform" && run) { const t = $("#asktext").value; $("#asktext").value = ""; return sendChat(askThread(), t, { recipe: run.recipe, stepIndex: run.idx }); }
     if (f.id === "shopform") { const n = $("#shopadd").value.trim(); if (n) await commit([["shop.add", { name: n }]], { undoText: `${n} added` }); return; }
     if (f.id === "cuisineform") { const c = $("#newcuisine").value.trim(); if (c) { const cur = C.cookPrefs(events).cuisines; if (!cur.includes(c)) await commit([["cuisines.set", { items: [...cur, c] }]], { undoText: `Added ${c}` }); } return; }
     if (f.id === "placeform") { const n = $("#newplace").value.trim(); if (n) await commit([K.addPlace(n)], { undoText: `Added ${n}` }); return; }
@@ -844,6 +877,7 @@ async function main() {
     if (t.id === "receiptfile" && t.files[0]) { const f = t.files[0]; t.value = ""; return scanReceipt(f); }
     if (t.id === "capgbp" && +t.value >= 1) { const v = Math.round(+t.value); if (v !== budget(events).cap) { await commit([["budget.set", { capGbp: v }]], { undoText: `AI cap set to £${v}` }); t.blur(); render(true); } return; }
     if (t.id === "place") { place = t.value; await store.setMeta("activePlace", place); render(false); }
+    if (t.id === "aboutme") { const pr = C.cookPrefs(events); if (t.value.trim() !== pr.about) await commit([["cook.portion", { size: pr.portion, about: t.value.trim() }]], { undoText: "Saved" }); return; }
     if (t.id === "friendname" && t.value.trim() !== nbook().name) { await commit([["notebook.name", { name: t.value.trim() }]], { undoText: "Name saved" }); return; }
     if (t.id === "devname") { device = t.value.trim() || guessDevice(); await store.setMeta("deviceName", device); }
     if (t.dataset.placeName && t.value.trim() && t.value.trim() !== state.places.get(t.dataset.placeName)?.name) await commit([["place.rename", { target: t.dataset.placeName, name: t.value.trim() }]], { undoText: "Place renamed" });

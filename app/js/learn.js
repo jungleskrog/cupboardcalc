@@ -72,11 +72,11 @@ export function answers(events, undone = new Set()) {
 }
 
 // ---- reflection replies (docs/18 §4) ----
-export const REFLECT_SYSTEM = `A vegetarian home cook is learning to cook by intuition. After a meal they wrote what they'd change. Reply in one or two plain, friendly sentences that name the cooking idea behind their note and what to try next time (for example: "A bit heavy" → "Richness wants acid: next time a squeeze of lemon or a spoon of yoghurt at the end."). No preamble. map_id: the idea from the cooking map the reply is about (exactly as listed), or null if none fits.`;
+export const REFLECT_SYSTEM = `A vegetarian home cook is learning to cook by intuition. After a meal they wrote what they'd change. Reply in two to four plain, honest, friendly sentences: answer each point they raise (if they ask whether something went wrong, say what most likely did), name the cooking idea behind it and what to try next time (for example: "A bit heavy" → "Richness wants acid: next time a squeeze of lemon or a spoon of yoghurt at the end."). No preamble. map_id: the idea from the cooking map the reply is about (exactly as listed), or null if none fits.`;
 export const REFLECT_SCHEMA = { type: "object", additionalProperties: false, required: ["reply", "map_id"], properties: { reply: { type: "string" }, map_id: { anyOf: [{ type: "string" }, { type: "null" }] } } };
-export const reflectText = ({ note, title, lesson, mapList }) => `The meal: ${title}${lesson ? ` (its lesson: ${lesson})` : ""}.\nTheir note: "${String(note).slice(0, 300)}"\n\nThe cooking map (id | name):\n${mapList.join("\n")}`;
+export const reflectText = ({ note, title, lesson, mapList }) => `The meal: ${title}${lesson ? ` (its lesson: ${lesson})` : ""}.\nTheir note: "${String(note).slice(0, 1500)}"\n\nThe cooking map (id | name):\n${mapList.join("\n")}`;
 export function checkReflect(raw, map) {
-  const reply = String(raw?.reply || "").trim().slice(0, 300);
+  const reply = String(raw?.reply || "").trim().slice(0, 900);
   if (!reply) return null;
   return { reply, map_id: map?.byId.has(raw.map_id) ? raw.map_id : null };
 }

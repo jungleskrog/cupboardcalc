@@ -359,3 +359,11 @@ small.est { color: var(--quiet); font-style: italic; }
 
 /* where am I (D82) */
 .whereami { margin: 0 0 14px; padding: 11px 14px; } .whereami p { margin: 6px 0 0; } .whereami .pill { padding: 4px 10px; }
+
+/* conversations (D86) */
+.chat { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; }
+.bubble { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+.bubble.ai { background: var(--card); border: 1px solid var(--rule); align-self: flex-start; border-bottom-left-radius: 6px; }
+.bubble.cook { background: var(--leaf-soft); align-self: flex-end; border-bottom-right-radius: 6px; }
+.chatform { display: flex; gap: 8px; align-items: flex-end; } .chatform textarea { flex: 1; }
+.askbtn { margin-left: 8px; padding: 4px 12px; }

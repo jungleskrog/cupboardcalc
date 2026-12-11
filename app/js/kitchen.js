@@ -249,6 +249,8 @@ export function describe(e, state) {
     case "card.review": return `Review: ${e.right ? "got" : "missed"} a card`;
     case "plan.coached": return `Your plan "${e.title}" coached as sound`;
     case "coach.model": return "Changed the coaching model";
+    case "chat.msg": return e.role === "cook" ? `You asked: ${String(e.text).slice(0, 60)}` : null;
+    case "cook.portion": return "Portions changed";
     case "pantry.spices": return e.on ? "Herbs and spices: assumed" : "Herbs and spices: tracked";
     case "receipt.scan": return `Receipt${e.store ? ` from ${e.store}` : ""}${e.date ? `, ${e.date}` : ""}: ${e.added} item${e.added === 1 ? "" : "s"} added`;
     case "budget.set": return `AI budget set to £${e.capGbp}`;

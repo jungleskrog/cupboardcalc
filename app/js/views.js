@@ -6,7 +6,7 @@ import { guessLocation } from "./quickadd.js";
 import { APP_VERSION } from "./config.js";
 import { fmtGbp } from "./prices.js";
 import { countWords } from "./foods.js";
-import { CUISINES, MODELS } from "./cook.js";
+import { CUISINES, MODELS, PORTIONS } from "./cook.js";
 import { schedule } from "./schedule.js";
 import * as Run from "./run.js";
 import * as Cmp from "./compare.js";
@@ -219,6 +219,9 @@ export function settingsView({ state, device, syncer, events, snapshots, ai, nb 
       <div class="field">RECIPE MODEL</div>
       <div class="chips">${MODELS.map(([id, label, cost]) => `<button class="pill${ai.model === id ? " on" : ""}" data-model="${id}">${label} <small>${cost}</small></button>`).join("")}</div>
       <p class="quiet small">Haiku until the side-by-side test picks the cheapest one that's good enough. <a href="#/compare">Compare the models</a></p>
+      <div class="field">PORTIONS</div>
+      <div class="chips">${PORTIONS.map(([k, l, kcal]) => `<button class="pill${ai.portion === k ? " on" : ""}" data-portion="${k}">${l} <small>≈${kcal} kcal</small></button>`).join("")}</div>
+      <label class="field">ABOUT YOU (OPTIONAL, STAYS IN YOUR OWN DATA)<input id="aboutme" value="${esc(ai.about || "")}" maxlength="120" placeholder="e.g. tall, active, always hungry"></label>
       <div class="field">HERBS AND SPICES</div>
       <div class="chips"><button class="pill${ai.spices ? " on" : ""}" data-spices>We have plenty of herbs and spices</button></div>
       <p class="quiet small">On: recipes may use any common dried herb or spice without it being in your kitchen. Fresh herbs are still tracked.</p>
@@ -412,7 +415,7 @@ export function cookingView(run, now = Date.now(), { wake, friendLabel = "Your f
   const cueList = Run.cues(run);
   return `
     <div class="cooking">
-      <div class="ctop"><span>Step ${run.idx + 1} of ${n} · ${Run.minutesLeft(run)} min left</span><span>${wake ? "Screen stays on" : ""}<button class="xbtn" data-action="leavecook" aria-label="Leave">✕</button></span></div>
+      <div class="ctop"><span>Step ${run.idx + 1} of ${n} · ${Run.minutesLeft(run)} min left</span><span>${wake ? "Screen stays on" : ""}<button class="pill askbtn" data-action="askcook">Ask</button><button class="xbtn" data-action="leavecook" aria-label="Leave">✕</button></span></div>
       <div class="ctitle mac-only">${esc(r.title)} <span class="quiet small">· <span class="kbd">space</span> next · <span class="kbd">←</span> back · <span class="kbd">esc</span> leave</span></div>
       <div class="clanes" style="height:${p.lanes * 24}px">${lanes}<div class="cbars">${bars}<div class="cnow" style="left:${(here / total) * 100}%"></div></div></div>
       <div class="card whereami">
@@ -466,7 +469,7 @@ export function finishView(f) {
     <header class="mhead"><h1>Done. How was it?</h1></header>
     <p class="small quiet rsum">${esc(r.title)}</p>
     <div class="stars">${STARS(f.rating)}</div>
-    <input id="mealnote" value="${esc(f.note || "")}" maxlength="300" placeholder="What would you change? (optional)">
+    <textarea id="mealnote" rows="3" maxlength="1500" placeholder="How was it? What would you change? (optional)">${esc(f.note || "")}</textarea>
     <p class="small quiet">Kept in your Journal. From Stage 5, CupboardCalc will answer with the idea behind it.</p>
     <h2 class="s">What you used <em>change anything that's wrong</em></h2>
     <div class="loc">${f.rows.length ? f.rows.map(row => `<div class="used"><span>${esc(row.name)}<small class="quiet">${esc(row.amount === "count" ? `had ${row.from}` : `was ${row.from}`)}</small></span>
@@ -488,7 +491,7 @@ export function journalView(j, { replies = new Map(), fmtDate = d => new Date(d)
       ${m.note ? `<p class="small">"${esc(m.note)}"</p>` : ""}
       ${replies.get(m.id) ? `<div class="why"><b>The idea:</b> ${esc(replies.get(m.id).reply)}${replies.get(m.id).map_id ? ` <a class="maplink" href="#/map/${esc(replies.get(m.id).map_id)}">on the map ›</a>` : ""}</div>` : ""}
       <p class="small quiet">${m.logged ? "Cooked without CupboardCalc" : `${m.minutes ? `${m.minutes} min · ` : ""}${m.people} ${m.people === 1 ? "person" : "people"}${m.leftovers ? ` · ${m.leftovers} leftover portion${m.leftovers > 1 ? "s" : ""}` : ""}`}</p>
-      ${m.recipe ? `<button class="btn ghost small-btn" data-again="${esc(m.recipeId)}">Cook again</button>` : ""}
+      <div class="row">${m.recipe ? `<button class="btn ghost small-btn" data-again="${esc(m.recipeId)}">Cook again</button>` : ""}<a class="btn ghost small-btn" href="#/chat/${esc(m.id)}">Talk about it</a></div>
     </section>`).join("") : `<section class="card"><p class="quiet">Nothing cooked yet. Meals you finish in CupboardCalc appear here, with your rating and what you'd change.</p></section>`}
     ${j.notYet.length ? `<h2 class="s">Recipes you haven't cooked yet</h2>${j.notYet.map(e => `<section class="card meal"><div class="spread"><div><div class="cu">${esc(e.recipe.cuisine || "")}</div><h3>${esc(e.recipe.title)}</h3></div><button class="btn ghost small-btn" data-again="${esc(e.id)}">Cook it</button></div></section>`).join("")}` : ""}`;
 }
@@ -685,4 +688,21 @@ export function shopCheckSheet(rows) {
       <span class="chips tight">${(r.amount === "count" ? [["full", "Got some"], ["out", "Out"]] : LV).map(([l, t]) => `<button class="pill${r.done === l ? " on" : ""}" data-sc="${esc(r.id)}:${l}">${t}</button>`).join("")}</span></div>`).join("")
       : `<div class="used quiet small">Nothing to check.</div>`}</div>
     <div class="row end"><button class="btn" data-close>Done</button></div>`;
+}
+
+// ---- talking about a meal (D86) ----
+const bubbles = msgs => msgs.map(m => `<div class="bubble ${m.role}">${esc(m.text)}${m.map_id ? ` <a class="maplink" href="#/map/${esc(m.map_id)}">on the map ›</a>` : ""}</div>`).join("");
+export function chatView(msgs, { title, busy, aiReady }) {
+  return `<header class="mhead"><h1 class="rtitle">${esc(title)}</h1><a class="linkbtn" href="#/journal">Journal ›</a></header>
+    <div class="chat">${bubbles(msgs) || `<p class="small quiet">Ask anything about this meal: what went wrong, what to change, what goes with it.</p>`}
+      ${busy ? `<div class="bubble ai quiet">Thinking…</div>` : ""}</div>
+    <form id="chatform" class="chatform"><textarea id="chattext" rows="2" maxlength="1500" placeholder="e.g. the tofu stuck when I turned it: what did I do wrong?"></textarea>
+      <button class="btn"${aiReady && !busy ? "" : " disabled"}>Send</button></form>
+    ${aiReady ? "" : `<p class="small quiet">Talking needs the AI (an API key, and this month's cap not reached).</p>`}`;
+}
+export function askSheet(msgs, { busy, aiReady }) {
+  return `<h2 class="sheet-title">Ask</h2>
+    <div class="chat">${bubbles(msgs) || `<p class="small quiet">Stuck? "It's sticking, what now?", "No lemon, what instead?"</p>`}${busy ? `<div class="bubble ai quiet">Thinking…</div>` : ""}</div>
+    <form id="askform" class="chatform"><textarea id="asktext" rows="2" maxlength="600" placeholder="Ask about this step"></textarea><button class="btn"${aiReady && !busy ? "" : " disabled"}>Send</button></form>
+    <div class="row end"><button class="btn ghost" data-close>Back to cooking</button></div>`;
 }

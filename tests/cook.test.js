@@ -193,3 +193,23 @@ test("recipes prefer ready-made or frozen versions the cook already has", () => 
   const rr = C.recipeRequest({ idea: { title: "x", cuisine: "Spanish", one_line: "y" }, stock: C.stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 } });
   assert.match(rr.system, /Ready-made first: .*crispy potato slices/);
 });
+
+test("meals are proper plates with generous portions, and the cook's recent feedback goes into the next requests", () => {
+  const { state } = kitchen();
+  const events = [{ type: "meal.cooked", title: "Paprika tofu", rating: 2, note: "Not really any veg, and the portion was tiny." }, { type: "meal.cooked", title: "Dal", rating: 5, note: null }];
+  const fb = C.feedbackLines(events);
+  assert.deepEqual(fb, ['★★ Paprika tofu: "Not really any veg, and the portion was tiny."']);
+  const rr = C.recipeRequest({ idea: { title: "x", cuisine: "Greek", one_line: "y" }, stock: C.stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, feedback: fb });
+  assert.match(rr.system, /at least one or two vegetables/); assert.match(rr.system, /generous and filling/);
+  assert.match(rr.text, /Not really any veg/);
+});
+
+test("portion size is a setting (default hearty) and goes into the requests with the optional 'about you'", () => {
+  assert.equal(C.cookPrefs([]).portion, "hearty");
+  const pr = C.cookPrefs([{ type: "cook.portion", size: "big", about: "tall, active" }]);
+  assert.equal(pr.portion, "big");
+  assert.match(C.portionLine(pr), /big appetite \(about 1000 kcal and 40 g protein/); assert.match(C.portionLine(pr), /tall, active/);
+  const { state } = kitchen();
+  const rr = C.recipeRequest({ idea: { title: "x", cuisine: "Greek", one_line: "y" }, stock: C.stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 2, portionLine: C.portionLine(pr) } });
+  assert.match(rr.system, /1000 kcal/);
+});

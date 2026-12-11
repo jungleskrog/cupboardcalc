@@ -42,7 +42,7 @@ export function finishEvents({ recipe, recipeId, place, rows, rating, note, left
     out.push(newProduct({ name, location: leftovers.freeze ? "freezer" : "fridge", amount: "count", pack: 1, freshDays: leftovers.freeze ? 90 : Math.max(1, recipe.storage?.days || 3) }));
     out.push(addStock(place, productId(name), leftovers.portions));
   }
-  out.push(["meal.cooked", { title: recipe.title, cuisine: recipe.cuisine, recipeId, place, rating: rating || null, note: (note || "").trim().slice(0, 300) || null,
+  out.push(["meal.cooked", { title: recipe.title, cuisine: recipe.cuisine, recipeId, place, rating: rating || null, note: (note || "").trim().slice(0, 1500) || null,
     lesson: recipe.lesson?.name || null, people: recipe.people, nights: recipe.nights, minutes: startedAt ? Math.round((now - startedAt) / 60e3) : null,
     leftovers: leftovers?.portions || 0 }]);
   return out;
