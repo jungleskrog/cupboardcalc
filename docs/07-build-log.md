@@ -6,6 +6,7 @@ What each stage produced, newest first. Decisions themselves are in 00; this say
 
 | Date | Stage | What was done |
 |---|---|---|
+| 2026-12-12 | 6b: Review | `learn.js` cardSchedule/dueCards (ladder 1-3-7-16-35 days, miss 10 min); Map tab Review panel with due count; `#/review` (question, show answer, got it / missed it, summary); `card.review` events. Tests: 107 Node, 41 browser |
 | 2026-12-12 | 6a: Levels and fading | `learn.js` levels/nextStep/namedIds; recipe steps gain `detail`; requests carry Named ideas; checks keep `detail` tidy; Map shows levels and the next step; recipe page folds *How*; cooking screen *Show how* records `learn.hint`. Tests: 106 Node, 40 browser |
 | 2026-12-12 | 5c: The notebook | `notebook.js`; recipe steps gain `friend` (a copy of the move); ideas and recipe requests carry her moves; Settings › Notebook, the add sheet, her-rule chips, her way on map pages. Found: the mockup PNGs still showed the old name (the hook can't read images), regenerated (D66). Tests: 104 Node, 40 browser (with a made-up name) |
 | 2026-12-12 | 5b: Taste and reflect | Recipe format: taste `options`/`answer`, step `predict`; checks drop malformed questions; requests pass met ideas; run.js `answer`/`answered`/`skipPredict`; cooking view (predict hides the step, taste question); `learn.answer` events; background reflection reply → `meal.reflection` (Journal, map page); ingredient cards (`ingredient.card`). Bug found by the browser test: the item sheet swallowed the card button's click. Tests: 101 Node, 39 browser |

@@ -45,6 +45,8 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 
 - **Levels** (Map tab): New, Shown, Named, Yours, with what it takes to reach the next. Once an idea is Named, recipes write it short ("Make a soffritto"); *Show how* brings back the steps, but needing them on most recent meals drops it a level.
 
+- **Review** (Map tab, optional): cards on ideas you've cooked. *Show answer*, then *Got it* or *Missed it*; right ones come back later each time, misses soon. A right answer counts towards *Named*.
+
 ### The notebook (Stage 5)
 - Settings › **Notebook**: her name (optional; shown as "…'s rule"), then **Add something she sent**: paste from your Notes app → *Read it* → keep the moves that are really hers → *Keep*. Her moves then turn up in recipes (on the steps that follow them) and on the map.
 

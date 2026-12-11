@@ -546,12 +546,14 @@ export function cookedSheet(c, { aiReady }) {
 // ---- the Map tab (mockups 9, M5; docs/18 §5) ----
 const dots = n => `<span class="dots">${[1, 2, 3].map(i => `<i class="${i <= n ? "f" : ""}"></i>`).join("")}</span>`;
 const levelOf = x => x?.level || 0;
-export function mapView(map, seen, teach, lv = new Map()) {
+export function mapView(map, seen, teach, lv = new Map(), { due = 0, total = 0 } = {}) {
   if (!map) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">Loading the map…</p></section>`;
   const met = map.list.filter(e => seen.get(e.id)?.cooked).length;
   const named = map.list.filter(e => (lv.get(e.id)?.level || 0) >= 2).length;
   return `<header class="mhead"><h1>Map</h1></header>
     <p class="small quiet rsum">${met} of ${map.list.length} ideas met so far${named ? `, ${named} named or yours` : ""}. Every recipe teaches one; they build on each other.</p>
+    ${total ? `<section class="card spread"><span>${due ? `<b>${due} card${due === 1 ? "" : "s"}</b> ready to review` : "No cards due. Nice."}<small class="quiet block">Only ideas you've cooked. Optional, never during cooking.</small></span>
+      <a class="btn${due ? "" : " ghost"}" href="#/review">${due ? "Review" : "Review anyway"}</a></section>` : ""}
     ${teach.ready.length ? `<section class="card"><h2 class="cardh">Ready to learn</h2><div class="chips">${teach.ready.slice(0, 8).map(e => `<a class="chip" href="#/map/${esc(e.id)}">${esc(e.name)}</a>`).join("")}</div>
       <p class="small quiet">Make me a meal picks its lesson from these.</p></section>` : ""}
     <div class="mapgrid">${KIND_NAMES.map(([k, label]) => `<section><h2 class="s">${label} <em>${map.list.filter(e => e.kind === k).length}</em></h2>
@@ -591,4 +593,21 @@ export function noteSheet(n, { label }) {
     <div class="loc">${n.moves.map((m, i) => `<div class="used${m.keep ? "" : " off"}"><span>${esc(m.text)}<small class="quiet">${esc(m.kind)}${m.applies_to ? ` · ${esc(m.applies_to)}` : ""}${m.map_id ? " · on the map" : ""}</small></span>
       <button class="okbox${m.keep ? "" : " no"}" data-notekeep="${i}">${m.keep ? "✓" : "✗"}</button></div>`).join("")}</div>
     <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="notesave">Keep ${n.moves.filter(m => m.keep).length}</button></div>`;
+}
+
+// ---- Review (docs/18 §4) ----
+export function reviewView(rv) {
+  const head = `<header class="mhead"><h1>Review</h1><a class="linkbtn" href="#/map">Map ›</a></header>`;
+  if (!rv || !rv.queue.length) return `${head}<section class="card"><p>No cards to review yet. Cards appear for ideas you've cooked.</p></section>`;
+  if (rv.idx >= rv.queue.length) {
+    const right = rv.results.filter(Boolean).length;
+    return `${head}<section class="card center"><p class="big">${right} of ${rv.results.length} right</p><p class="small quiet">Right answers come back later each time; misses come back soon.</p>
+      <div class="row" style="justify-content:center"><a class="btn" href="#/map">Done</a></div></section>`;
+  }
+  const c = rv.queue[rv.idx];
+  return `${head}<p class="small quiet rsum">Card ${rv.idx + 1} of ${rv.queue.length} · ${esc(c.idea)}</p>
+    <section class="card qcard reviewcard"><p class="q">${esc(c.q)}</p>
+      ${rv.shown ? `<p class="a">${esc(c.a)}</p><div class="row"><button class="btn ghost" data-review="0">Missed it</button><button class="btn" data-review="1">Got it</button></div>`
+        : `<button class="btn" data-action="reveal">Show answer</button>`}
+      <p class="small quiet"><a href="#/map/${esc(c.map_id)}">About ${esc(c.idea)} ›</a></p></section>`;
 }

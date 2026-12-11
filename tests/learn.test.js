@@ -135,3 +135,23 @@ test("fading: the request asks for short steps on Named ideas, and sub-steps sur
   assert.match(rr.system, /Fading help: .*base\.soffritto/);
   assert.match(recipeRequest({ idea: { title: "x", cuisine: "Italian", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 } }).system, /detail is null on every step/);
 });
+
+test("review: only met ideas' cards; right answers space out (1, 3, 7… days); a miss comes back in minutes", () => {
+  const id = "principle.acid-brightens";
+  const events = [...cook({ title: "Bean salad", cuisine: "Greek", lesson: { map_id: id }, map_ids: [id] })];
+  let cards = L.cardSchedule(map, events);
+  assert.deepEqual([...new Set(cards.map(c => c.map_id))], [id], "only the idea that was cooked");
+  assert.equal(cards.length, map.byId.get(id).cards.length);
+  const card = cards[0].id, T = Date.parse("2026-12-13T09:00:00Z");
+  const review = (right, at) => ({ ...makeEvent("card.review", { card, map_id: id, right }, { now: at }), at: new Date(at).toISOString() });
+  const r1 = review(true, T);
+  cards = L.cardSchedule(map, [...events, r1]);
+  assert.equal(cards.find(c => c.id === card).due, T + 864e5);
+  assert.equal(L.dueCards(cards, T + 3600e3).some(c => c.id === card), false);
+  assert.equal(L.dueCards(cards, T + 2 * 864e5).some(c => c.id === card), true);
+  const r2 = review(true, T + 864e5);
+  assert.equal(L.cardSchedule(map, [...events, r1, r2]).find(c => c.id === card).due, T + 864e5 + 3 * 864e5);
+  const miss = review(false, T + 5 * 864e5);
+  const after = L.cardSchedule(map, [...events, r1, r2, miss]).find(c => c.id === card);
+  assert.equal(after.due, T + 5 * 864e5 + 10 * 60e3); assert.equal(after.streak, 0);
+});

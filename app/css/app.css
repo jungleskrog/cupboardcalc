@@ -327,3 +327,7 @@ html[data-view=cooking] .friend { background: #3A2A47; color: #E3CFF5; }
 /* ---- 6a: levels and fading help ---- */
 details.howto summary { cursor: pointer; color: var(--leaf); font-weight: 600; font-size: 13px; margin-top: 4px; } details.howto ol { margin: 4px 0; padding-left: 18px; font-size: 13.5px; color: var(--quiet); }
 .showhow { margin: -6px 0 12px; font-size: 15px; } ol.howlist { margin: -4px 0 14px; padding-left: 22px; font-size: 16px; color: var(--quiet); } ol.howlist li { margin: 4px 0; }
+
+/* ---- 6b: Review ---- */
+.block { display: block; } .reviewcard .q { font-size: 21px; line-height: 1.35; margin: 4px 0 14px; } .reviewcard .a { font-size: 17px; background: var(--leaf-soft); border-radius: 12px; padding: 10px 12px; }
+p.big { font-family: var(--serif); font-size: 26px; margin: 6px 0; }

@@ -133,7 +133,11 @@ async function main() {
       const taught = [...L.reflections(events, state.undone).values()].filter(x => x.map_id === id)
         .map(x => { const m = events.find(e => e.id === x.meal); return { title: m?.title || "A meal", note: m?.note || "", reply: x.reply }; });
       $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id), taught, moves: nbook().moves.filter(m => m.map_id === id), friendLabel: nbook().label, lv: L.levels(events, state.undone) })
-        : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] }, L.levels(events, state.undone));
+        : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] }, L.levels(events, state.undone),
+          map ? (cards => ({ due: L.dueCards(cards, Date.now(), 99).length, total: cards.length }))(L.cardSchedule(map, events, state.undone)) : {});
+    } else if (r === "review") {
+      if (!review && map) { const cards = L.cardSchedule(map, events, state.undone); const due = L.dueCards(cards); review = { queue: due.length ? due : [...cards].sort((a, b) => a.due - b.due).slice(0, 5), idx: 0, shown: false, results: [] }; }
+      $("#view").innerHTML = V.reviewView(review);
     } else if (r === "compare") {
       $("#view").innerHTML = V.compareView(cmp, { est: Cmp.estimate(), left: budget(events).left, hasKey: !!apiKey, stockCount: C.stockContext(state, place).count, confirming: cmpConfirm });
     } else if (r === "journal") {
@@ -149,7 +153,8 @@ async function main() {
 
   // ---- the item sheet and quick add ----
   let cardBusy = null;
-  let note = null;                                         // the notebook's add sheet
+  let note = null;
+  let review = null;                                       // the Review session (cards fixed when it starts)                                         // the notebook's add sheet
   const nbook = () => N.notebook(events, state.undone);
   const itemHtml = pid => V.itemSheet(state, place, pid, { card: L.ingredientCards(events, state.undone).get(pid), cardBusy: cardBusy === pid, aiReady: aiReady() });
   function openItem(pid) { toast.hide(); sheetFor = { kind: "item", pid }; sheet.open(itemHtml(pid), { closed: () => { sheetFor = null; } }); }
@@ -565,6 +570,16 @@ async function main() {
       if (d.action === "finishsave") return saveFinish(true);
       if (d.action === "finishskip") return saveFinish(false);
     }
+    // review
+    if (route() === "review" && review) {
+      if (d.action === "reveal") { review.shown = true; return render(); }
+      if (d.review) {
+        const c = review.queue[review.idx], right = d.review === "1";
+        review.results.push(right); review.idx++; review.shown = false;
+        render();
+        return commit([["card.review", { card: c.id, map_id: c.map_id, right }]]);
+      }
+    }
     // easy upkeep
     if (d.action === "noteadd") return openNote();
     if (note?.phase === "review" && b.closest(".sheet")) {
@@ -729,7 +744,7 @@ async function main() {
   });
   addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "k" && route() === "kitchen") { e.preventDefault(); $("#ksearch")?.focus(); } });
 
-  addEventListener("hashchange", () => { sheet.isOpen && sheet.close(); if (route() === "cooking") keepAwake(); else letSleep(); render(); });
+  addEventListener("hashchange", () => { if (route() !== "review") review = null; sheet.isOpen && sheet.close(); if (route() === "cooking") keepAwake(); else letSleep(); render(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route() === "cooking") { keepAwake(); render(false); } });
   syncer.onStatus(s => { paintSync(s); });
   setInterval(() => paintSync(syncer.status), 15e3);

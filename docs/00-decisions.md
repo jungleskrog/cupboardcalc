@@ -76,6 +76,7 @@ one it replaces.
 | D66 | 2026-12-12 | The **mockup screenshots** are regenerated whenever the mockups change; the commit hook reads text only, so images must be checked by eye | The rename left the old name in two PNGs until spotted |
 | D67 | 2026-12-12 | **Levels are worked out on the fly** from the log (`learn.js levels`): Shown = cooked once; Named = cooked 3 times + one right answer (taste/predict, or a card in Review); Yours = Named + one plan coached sound (`plan.coached`, 6c). Drops one level after two missed cards in a row, or when the hidden sub-steps were opened (`learn.hint`) on 2 of the last 3 meals using it | docs/18 §3, D57; honest, never by time alone, no stored level to go stale |
 | D68 | 2026-12-12 | **Fading help**: recipe requests list the cook's Named/Yours ideas; such steps are written as the idea's name and outcome with the sub-steps in `detail`, folded on the recipe page and behind *Show how* while cooking (each reveal noted once per meal) | The help comes off as the idea goes in (docs/02 §3) |
+| D69 | 2026-12-12 | **Review** (Map tab, optional): the map's own cards for ideas the cook has cooked; self-marked *Got it* / *Missed it* (`card.review`); a run of right answers waits 1, 3, 7, 16, then 35 days; a miss comes back in 10 minutes; up to 10 due cards a session (or the 5 nearest when none are due) | D56 (not during cooking); no AI, no cost; feeds levels (D67) |
 
 ## Proposed, awaiting the cook's yes
 

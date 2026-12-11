@@ -494,6 +494,16 @@ try {
     await evaluate("location.hash = '#/map/principle.browning-is-flavour'; true");
     await until("(t => t.includes('Shown · cooked 1 time') && t.includes('to reach Named'))(document.querySelector('main').textContent.replace(/\\s+/g, ' '))");
   });
+  await check("Review: cards only for cooked ideas; show the answer, mark it, and the summary counts it", async () => {
+    await evaluate("location.hash = '#/map'; true"); await until("document.querySelector('a[href=\\'#/review\\']')");
+    await click("a[href='#/review']"); await until("document.querySelector('[data-action=reveal]')");
+    const idea = await evaluate("document.querySelector('.rsum').textContent");
+    if (!/Browning is flavour|Season in layers|Acid brightens|Traybake|Roasting vegetables/.test(idea)) throw new Error("a card from an idea not cooked: " + idea);
+    await click("[data-action=reveal]"); await until("document.querySelector('.reviewcard .a')");
+    await sleep(200); await shot("28-mac-review");
+    await click("[data-review='1']");
+    await until("document.querySelector('main').textContent.includes('Card 2 of') || document.querySelector('main').textContent.includes('1 of 1 right')");
+  });
   await check("cook again from the Journal: no AI call, today's gaps marked, cooking starts", async () => {
     const before = api.calls;
     await evaluate("location.hash = '#/journal'; true"); await until("document.querySelector('[data-again]')");

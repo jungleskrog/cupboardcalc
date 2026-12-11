@@ -157,3 +157,30 @@ export function nextStep(x) {
 
 /** For recipe requests: ideas the cook has Named (or made Yours), so their steps can be written short. */
 export const namedIds = lv => [...lv.entries()].filter(([, x]) => x.level >= 2).map(([id]) => id);
+
+// ---- Review (docs/18 §4, D56): the map's own cards, only for ideas the cook has met; spaced out as they stick ----
+export const LADDER_DAYS = [1, 3, 7, 16, 35];
+export const MISS_MINUTES = 10;
+
+/** Every card the cook may see, with when it's next due. Card ids are "<map id>#<n>". */
+export function cardSchedule(map, events, undone = new Set()) {
+  const seen = exposure(events, undone);
+  const history = new Map();
+  for (const e of events) if (e.type === "card.review" && !undone.has(e.id)) (history.get(e.card) || history.set(e.card, []).get(e.card)).push(e);
+  const cards = [];
+  for (const entry of map.list) {
+    if (!(seen.get(entry.id)?.cooked > 0)) continue;   // never test what hasn't been taught
+    entry.cards.forEach((c, n) => {
+      const id = `${entry.id}#${n}`, h = history.get(id) || [];
+      let streak = 0;
+      for (const r of h) streak = r.right ? streak + 1 : 0;
+      const last = h.at(-1);
+      const due = !last ? 0 : last.right ? Date.parse(last.at) + LADDER_DAYS[Math.min(streak, LADDER_DAYS.length) - 1] * 864e5 : Date.parse(last.at) + MISS_MINUTES * 60e3;
+      cards.push({ id, map_id: entry.id, idea: entry.name, q: c.q, a: c.a, due, streak, reviews: h.length });
+    });
+  }
+  return cards;
+}
+
+/** Cards due now, oldest first, at most `limit`. */
+export const dueCards = (cards, now = Date.now(), limit = 10) => cards.filter(c => c.due <= now).sort((a, b) => a.due - b.due).slice(0, limit);
