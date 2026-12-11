@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as L from "../app/js/learn.js";
+import { checkRecipe, checkIdeas } from "../app/js/checks.js";
+import * as K from "../app/js/kitchen.js";
+import { makeEvent } from "../app/js/events.js";
+import { ideasRequest, recipeRequest, stockContext } from "../app/js/cook.js";
+
+const map = L.indexMap(L.MAP_FILES.flatMap(f => JSON.parse(readFileSync(`app/map/${f}.json`, "utf8"))));
+let t = Date.UTC(2026, 11, 12);
+const ev = (type, data) => makeEvent(type, data, { now: (t += 1000) });
+const cook = (recipe, extra = {}) => { const s = ev("recipe.saved", { recipe }); return [s, ev("meal.cooked", { title: recipe.title, cuisine: recipe.cuisine, recipeId: s.id, ...extra })]; };
+
+test("the map loads from the app folder", () => {
+  assert.equal(map.list.length, 67);
+  assert.ok(map.byId.get("template.lasagna").slots.includes("Creamy"));
+});
+
+test("what's next: ideas with their groundwork met come first; cooking moves an idea to 'practise'", () => {
+  let next = L.teachNext(map, new Map());
+  assert.ok(next.ready.every(e => e.needs.length === 0), "only ideas needing nothing at the start");
+  assert.ok(!next.ready.some(e => e.id === "template.lasagna"));
+  const events = [...cook({ title: "Soup", cuisine: "British", lesson: { map_id: "technique.dicing-onion" }, map_ids: ["technique.dicing-onion"] })];
+  const seen = L.exposure(events);
+  assert.equal(seen.get("technique.dicing-onion").cooked, 1);
+  next = L.teachNext(map, seen, { limit: 80 });
+  assert.ok(next.ready.some(e => e.id === "technique.sweating"), "sweating's groundwork (dicing) is now met");
+  assert.deepEqual(next.practise.map(e => e.id), ["technique.dicing-onion"]);
+});
+
+test("a cuisine pulls its ideas forward", () => {
+  const next = L.teachNext(map, new Map(), { cuisine: "Italian", limit: 80 });
+  const firstNonFit = next.ready.findIndex(e => e.cuisines?.length && !e.cuisines.includes("Italian"));
+  assert.ok(firstNonFit === -1 || next.ready.slice(firstNonFit).every(e => !(e.cuisines || []).includes("Italian")));
+});
+
+test("slot fillings come from cooked meals", () => {
+  const events = [...cook({ title: "Squash lasagna", cuisine: "Italian", lesson: { map_id: "template.lasagna" }, map_ids: ["template.lasagna"],
+    slots: [{ template: "template.lasagna", slot: "Wet sauce", with: "roast squash purée" }, { template: "template.lasagna", slot: "Creamy", with: "ricotta and lemon" }] })];
+  const f = L.slotFillings(events, new Set(), "template.lasagna");
+  assert.deepEqual(f["Creamy"], [{ with: "ricotta and lemon", title: "Squash lasagna" }]);
+});
+
+test("recipes must name a real lesson; unknown ideas and slots are dropped, not trusted", () => {
+  const state = K.reduce([K.newProduct({ name: "Eggs", location: "fridge", amount: "count" }), K.addStock("home", "p-egg", 6)].map(([a, b]) => ev(a, b)));
+  const r = { title: "Eggs", cuisine: "French", people: 1, nights: 1, total_minutes: 0, storage: null,
+    lesson: { name: "Food keeps cooking", why: "x", map_id: "principle.carryover" }, map_ids: ["technique.eggs", "principle.made-up"],
+    slots: [{ template: "template.frittata", slot: "Eggs", with: "4 eggs" }, { template: "template.frittata", slot: "Nonsense", with: "x" }],
+    ingredients: [{ product_id: "p-egg", name: "Eggs", amount: "2", use: { count: 2, share: null }, to_buy: false }, { product_id: null, name: "Water", amount: "1 l", use: { count: null, share: null }, to_buy: false }],
+    steps: [{ id: "s1", text: "Boil the eggs in a saucepan.", minutes: 7, kind: "waiting", after: [], timer: null, cue: null, why: "Off the heat early.", map_id: "principle.nope", taste: { do: "Salt", notice: "x" } },
+      { id: "s2", text: "Cool them.", minutes: 1, kind: "active", after: ["s1"], timer: null, cue: null, why: null, map_id: null, taste: null }] };
+  const c = checkRecipe(r, { state, place: "home", opts: { people: 1, nights: 1 }, kit: K.DEFAULT_KIT, map });
+  assert.deepEqual(c.problems, []);
+  assert.deepEqual(c.recipe.map_ids.sort(), ["principle.carryover", "technique.eggs"]);
+  assert.equal(c.recipe.steps[0].map_id, null);
+  assert.deepEqual(c.recipe.slots.map(x => x.slot), ["Eggs"]);
+  const bad = checkRecipe({ ...r, lesson: { ...r.lesson, map_id: "principle.invented" } }, { state, place: "home", opts: { people: 1, nights: 1 }, kit: K.DEFAULT_KIT, map });
+  assert.ok(bad.problems.some(p => p.includes("isn't on the cooking map")));
+});
+
+test("the requests carry what to teach next and the map", () => {
+  const state = K.reduce([]);
+  const teach = L.teachNext(map, new Map());
+  const ir = ideasRequest({ stock: stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1, cheap: "normal" }, cuisines: ["Greek", "Thai", "Korean"], recent: [], teach });
+  assert.match(ir.text, /Ready to learn .*principle\./);
+  const rr = recipeRequest({ idea: { title: "x", cuisine: "Greek", one_line: "y", lesson_id: "principle.acid-brightens" }, stock: stockContext(state, "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, mapList: L.mapLines(map) });
+  assert.match(rr.system, /use principle\.acid-brightens/);
+  assert.match(rr.text, /template\.lasagna \| Lasagna & gratins \| slots: Sheets/);
+  const ideas = checkIdeas({ ideas: [{ title: "Greek salad bowl", cuisine: "Greek", minutes: 15, nights: 1, one_line: "x", uses: [], to_buy: [], lesson_id: "principle.invented", lesson: "x" }] }, { state, place: "home", opts: {}, map });
+  assert.equal(ideas.ideas[0].lesson_id, null);
+});

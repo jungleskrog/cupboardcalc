@@ -111,7 +111,7 @@ becomes the default. A "think harder" button can use a stronger model for a sing
 
 ## 6. Conventions (from Stage 1)
 
-- Code in `app/` (`app/js/*.js` modules, `app/css/`), tests in `test/`, the cooking map as data in `map/`.
+- Code in `app/` (`app/js/*.js` modules, `app/css/`), tests in `test/`, the cooking map as data in `app/map/`.
 - Timestamps are ISO-8601 UTC strings; "today" uses the device's local date.
 - Every AI call goes through one module (`app/js/ai.js`): it holds the key lookup, the ledger, the cap
   and the retries. No other file calls the API.

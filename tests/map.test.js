@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { notVegetarian } from "../app/js/checks.js";
 import { CUISINES } from "../app/js/cook.js";
 
-const entries = readdirSync("map").filter(f => f.endsWith(".json")).flatMap(f => JSON.parse(readFileSync(`map/${f}`, "utf8")));
+const entries = readdirSync("app/map").filter(f => f.endsWith(".json")).flatMap(f => JSON.parse(readFileSync(`app/map/${f}`, "utf8")));
 const ids = new Map(entries.map(e => [e.id, e]));
 
 test("ids are unique, permanent-looking and match their kind", () => {

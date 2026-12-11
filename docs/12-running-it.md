@@ -37,6 +37,10 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 - **Things to check** (yellow card, when there are any): *Still good*, *Going off* (shows **Use now** and leads recipes) or *Gone*.
 - **Shopping list** (bottom of the Kitchen): fills itself from low and out items; add by hand; tick when bought. **Inspire me** suggests something unusual to try at Aldi. A recipe's *to buy* items can be added from the recipe page.
 
+### The map (Stage 5)
+- **Map** tab: *Ready to learn* (what recipes will teach next), then every idea by kind with dots for how far you've got. Tap one for its page: what it is, what it builds on and leads to, a template's slots with what your meals have put in them, your meals with it, and its cards (tap a question for the answer).
+- Recipe pages link the lesson and each *Why?* to its map page.
+
 ### Receipts (Stage 2)
 - *＋ Add* › **Scan a receipt**: take a photo (or choose one). On the Mac you can also drop a photo onto the window.
 - Lay the receipt flat, in good light, the whole length in the photo (long receipts are fine).

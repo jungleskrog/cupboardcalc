@@ -66,6 +66,8 @@ one it replaces.
 | D56 | 2026-12-11 | **No flashcards on the cooking screen**; cards live only in an optional **Review** on the Map tab | The cook: "I might want to do other stuff" while a timer runs |
 | D57 | 2026-12-11 | **Named** = cooked 3 times **and** one right answer about the idea: a passed card *or* a right taste/predict answer on the cooking screen (replaces "a card passed") | With cards optional (D56), progress must be possible without them |
 | D58 | 2026-12-11 | Level thresholds as planned (docs/18 §3); the starting map is broad, no cuisine favoured | The cook's answers |
+| D59 | 2026-12-12 | **The map ships with the app** (`app/map/*.json`) and drives teaching: ideas list *Ready to learn* (not met, groundwork met) and *To practise* (met longest ago), cuisine-matched first; *Make me a meal* asks for a lesson from them (`lesson_id`); recipes carry `map_ids`, the lesson's `map_id` (required, must exist), each step's `map_id`, and template `slots` (checked against the map; unknowns dropped) | Lessons that build on each other (docs/18 §2); the app validates every id |
+| D60 | 2026-12-12 | Until levels arrive (6a), an idea is **met** once a cooked meal used it (dots: one filled) | Honest progress from the start; levels refine it |
 
 ## Proposed, awaiting the cook's yes
 

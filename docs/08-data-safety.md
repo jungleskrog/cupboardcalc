@@ -10,7 +10,7 @@ all be survivable.
 
 | What | Where | In git? |
 |---|---|---|
-| Code, docs, the cooking map (`map/`) | `~/cupboardcalc` on the Mac; GitHub `jungleskrog/cupboardcalc` (public, D20) | Yes |
+| Code, docs, the cooking map (`app/map/`) | `~/cupboardcalc` on the Mac; GitHub `jungleskrog/cupboardcalc` (public, D20) | Yes |
 | **The cook's data** (live) | IndexedDB database `cupboardcalc` in each device's browser (iPhone home-screen app, Mac browser/app) | **Never** |
 | API key | IndexedDB `cupboardcalc`, store `secrets`, on each device separately | **Never**, and never synced or exported |
 | Synced copy | Google Drive app folder (`drive.appdata`, hidden from the Drive UI), file `cupboardcalc.json` | Never |

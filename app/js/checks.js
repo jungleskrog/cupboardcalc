@@ -59,7 +59,7 @@ function stockOf(state, place) {
 }
 
 /** Three ideas: keep the good ones, drop the rest. */
-export function checkIdeas(raw, { state, place, opts }) {
+export function checkIdeas(raw, { state, place, opts, map = null }) {
   const has = stockOf(state, place);
   const problems = [], ideas = [];
   for (const i of (raw?.ideas || []).slice(0, 3)) {
@@ -71,14 +71,14 @@ export function checkIdeas(raw, { state, place, opts }) {
     if (opts.cheap === "cheap" && (i.to_buy || []).length) { problems.push(`"${i.title}" needs things to buy, but the cook chose cheap.`); continue; }
     ideas.push({ title: String(i.title).slice(0, 90), cuisine: String(i.cuisine || "").slice(0, 30), minutes: Math.max(5, Math.min(600, +i.minutes || 30)),
       nights: Math.max(1, Math.min(3, +i.nights || 1)), one_line: String(i.one_line || "").slice(0, 200), uses, to_buy: (i.to_buy || []).map(String).slice(0, 3),
-      lesson: String(i.lesson || "").slice(0, 60) });
+      lesson: String(i.lesson || "").slice(0, 60), lesson_id: map && map.byId.has(i.lesson_id) ? i.lesson_id : null });
   }
   if (!ideas.length) problems.push("No usable ideas.");
   return { ideas, problems };
 }
 
 /** One recipe: fixes small slips, lists real problems. */
-export function checkRecipe(raw, { state, place, opts, kit }) {
+export function checkRecipe(raw, { state, place, opts, kit, map = null }) {
   const problems = [], notes = [];
   const r = structuredClone(raw || {});
   const has = stockOf(state, place);
@@ -141,6 +141,13 @@ export function checkRecipe(raw, { state, place, opts, kit }) {
   if (r.nights > 1 && !r.storage) problems.push("It covers more than one night but has no storage note.");
   if (!r.steps.some(s => s.taste)) problems.push("No taste checkpoint.");
   if (!r.lesson?.name) problems.push("No lesson named.");
+  // the cooking map (docs/18 §2): ids must be real; the lesson's is required, others that aren't on the map are dropped
+  if (map) {
+    if (!map.byId.has(r.lesson?.map_id)) problems.push(`The lesson's map_id "${r.lesson?.map_id}" isn't on the cooking map: use one of the ids listed.`);
+    r.map_ids = [...new Set([...(r.map_ids || []), r.lesson?.map_id].filter(id => map.byId.has(id)))];
+    for (const st of r.steps) if (st.map_id && !map.byId.has(st.map_id)) st.map_id = null;
+    r.slots = (r.slots || []).filter(x => map.byId.get(x.template)?.slots?.includes(x.slot) && x.with).map(x => ({ template: x.template, slot: x.slot, with: String(x.with).slice(0, 60) }));
+  }
   return { recipe: r, problems, notes: [...new Set(notes)] };
 }
 

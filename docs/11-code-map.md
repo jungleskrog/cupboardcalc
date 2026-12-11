@@ -35,12 +35,13 @@ the browser loads is exactly what's in `app/`.
 | `app/js/finish.js` | Finishing and the Journal (pure): `levelAfter`, `usedRows` (pre-filled), `leftoverPortions`, `finishEvents`, `journal`, `availability` (Cook again) |
 | `app/js/compare.js` | The model comparison (pure): the five requests, typical/at-most estimate, blind order, summary and suggestion |
 | `app/js/upkeep.js` | Easy upkeep (pure): "I cooked…" request, schema, `checkCooked`, `handRows`, `cookedEvents`; `shoppingList`; Inspire me request and `checkInspire` |
+| `app/js/learn.js` | The map in use (pure): `indexMap`, `exposure` (what's been cooked per idea), `teachNext` (ready / practise), `mapLines` (for requests), `slotFillings` |
 | `app/js/config.js` | Public settings: the Google OAuth client id, version, the return address |
 | `tests/*.test.js` | Node's test runner (`npm test`): events, sync rounds, renewal rules, Drive helpers, storage safety |
 | `tools/serve.mjs` | Local server: `npm run serve` → http://localhost:8732/ |
 | `tools/browser-test.mjs` | Headless Chrome on a throwaway profile (`npm run test:browser [-- --shots <dir>]`) |
 | `.github/workflows/pages.yml` | On every push to `main`: both test suites, then publish `app/` to GitHub Pages |
-| `map/*.json` | **The cooking map** (docs/18 §1): principles, bases, techniques, templates, ratios; written by hand, reviewed by the cook. `node tools/map-doc.mjs` regenerates docs/19 |
+| `app/map/*.json` | **The cooking map** (docs/18 §1): principles, bases, techniques, templates, ratios; written by hand, reviewed by the cook. `node tools/map-doc.mjs` regenerates docs/19 |
 | `docs/` | These docs; `docs/design/` holds the mockups |
 
 ## Core ideas

@@ -62,7 +62,7 @@ has filled each one before, so the cook can see where a swap goes.
 writes its card (Haiku, about a tenth of a penny). Cards are checked like everything else (04 § Checks).
 
 The starting map (about 60–80 ideas) is written once in Stage 5, reviewed by the cook, and kept in the
-repo as data (`map/` folder). The cook's level on each idea is personal data and never goes in git.
+repo as data (`app/map/` folder). The cook's level on each idea is personal data and never goes in git.
 
 ## 2. Inside every meal
 

@@ -96,6 +96,7 @@ items are added as the cook reports problems with CupboardCalc.
 
 | Date | Stage | State |
 |---|---|---|
+| 2026-12-12 | 5a: The map | Built and published: the Map tab (Ready to learn; ideas by kind with dots; idea pages with summary, builds on / leads to, template slots and what has filled them, your meals, cards); recipes speak the map and lessons come from what's next. 98 logic + 37 browser tests. **Cook: reinstall from the new address; review the map (docs/19). Next: 5b** |
 | 2026-12-11 | 5a: The map (draft) | The plan agreed (D55–D58). The starting map drafted: 67 ideas (15 principles, 13 bases, 16 techniques, 16 templates, 7 ratios), each with a summary and cards; links checked; all vegetarian. **Waiting for the cook to review docs/19** |
 | 2026-12-11 | 5–6: Plan | The learning layer planned (docs/18) |
 | 2026-12-11 | 4: Easy upkeep | Built and published: "I cooked…" (AI or by hand), the fridge check with usual-life defaults and Use now, the shopping list with Inspire me, logged meals in the Journal. 87 logic + 36 browser tests. **Next: Stages 5–6, the learning layer; the 3d comparison still waits for the cook's kitchen and yes** |

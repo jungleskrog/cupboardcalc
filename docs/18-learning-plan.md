@@ -1,6 +1,6 @@
 # 18: Stages 5–6 plan: the learning layer
 
-> Status: **agreed with the cook's answers** (D55–D58) · 2026-12-11. 5a under way: the starting map drafted for review. Builds on docs/02 (how CupboardCalc
+> Status: **agreed with the cook's answers** (D55–D58) · 2026-12-11. 5a built (v0.10.0); the map's content still open to the cook's review. Builds on docs/02 (how CupboardCalc
 > teaches), which says *what* the learning is; this says *how it's built*, step by step.
 
 **Goal:** the cook gets better at cooking *by intuition*: they recognise the pattern ("this is a braise"), know the
@@ -10,7 +10,7 @@ the map itself, the cards and the levels work with the AI off.
 
 ## 1. The cooking map: content, written once, reviewed by the cook
 
-The map (docs/02 §1) is **data in the repo**: `map/*.json`, one file per kind (principles, bases, templates,
+The map (docs/02 §1) is **data in the repo**: `app/map/*.json`, one file per kind (principles, bases, templates,
 techniques, ratios). About 70 entries to start. It's written in Claude Code sessions like this one (no API cost)
 and reviewed by the cook before it goes live, like camino's syllabus.
 

@@ -1,6 +1,6 @@
 # 19: The cooking map
 
-> Generated from `map/*.json` by `node tools/map-doc.mjs`: edit the JSON, not this file. 67 entries.
+> Generated from `app/map/*.json` by `node tools/map-doc.mjs`: edit the JSON, not this file. 67 entries.
 
 The map is CupboardCalc's syllabus (docs/02 §1, docs/18 §1). Each entry is one idea; *comes after* lists the ideas it builds on.
 

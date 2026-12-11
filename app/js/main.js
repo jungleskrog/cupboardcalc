@@ -16,9 +16,10 @@ import * as Run from "./run.js";
 import * as F from "./finish.js";
 import * as Cmp from "./compare.js";
 import * as U from "./upkeep.js";
+import * as L from "./learn.js";
 
 const TABS = [["kitchen", "Kitchen"], ["cook", "Cook"], ["map", "Map"], ["journal", "Journal"], ["settings", "Settings"]];
-const LATER = { map: ["Map", "The cooking map arrives in Stage 5."] };
+const LATER = {};
 const guessDevice = () => (/iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Mac/.test(navigator.userAgent) ? "Mac" : "This device");
 const isMac = () => matchMedia("(min-width: 900px)").matches;
 
@@ -44,6 +45,8 @@ async function main() {
   let cmpConfirm = false;
   let cooked = null;                                      // the "I cooked…" sheet
   let inspire = await store.getMeta("inspire", null), inspiring = false;
+  let map = null;                                          // the cooking map (app/map/*.json, docs/18)
+  try { map = L.indexMap((await Promise.all(L.MAP_FILES.map(f => fetch(`map/${f}.json`).then(r => r.json())))).flat()); } catch (e) { console.warn("map", e); }
   let snapCount = (await store.snapshots()).length;   // kept up to date in reload() so drawing a screen never waits (a late draw once overwrote a newer tab)
   if (pending?.reading) pending = null;
   let sheetFor = null;               // what the open sheet shows: { kind: "item", pid } | { kind: "qa" }
@@ -123,6 +126,11 @@ async function main() {
       $("#view").innerHTML = V.cookingView(run, Date.now(), { wake: !!wakeLock });
     } else if (r === "finish") {
       if (full || !document.activeElement?.matches("#mealnote")) $("#view").innerHTML = V.finishView(finishing);
+    } else if (r === "map") {
+      const id = decodeURIComponent(location.hash.split("/").slice(2).join("/"));
+      const seen = L.exposure(events, state.undone);
+      $("#view").innerHTML = id && map ? V.mapEntryView(map.byId.get(id), { map, seen, fillings: L.slotFillings(events, state.undone, id) })
+        : V.mapView(map, seen, map ? L.teachNext(map, seen) : { ready: [] });
     } else if (r === "compare") {
       $("#view").innerHTML = V.compareView(cmp, { est: Cmp.estimate(), left: budget(events).left, hasKey: !!apiKey, stockCount: C.stockContext(state, place).count, confirming: cmpConfirm });
     } else if (r === "journal") {
@@ -131,7 +139,7 @@ async function main() {
       $("#view").innerHTML = V.recipeView(session, { products: state.products, avail: session?.recipe ? F.availability(session.recipe, state, place) : null });
     } else if (r === "settings") {
       if (full || !document.activeElement?.matches("#view input")) $("#view").innerHTML = V.settingsView({ state, device, syncer, events, snapshots: snapCount, ai: { keyTail: apiKey ? apiKey.slice(-4) : null, budget: budget(events), ...C.cookPrefs(events) } });
-    } else $("#view").innerHTML = V.laterView(...(LATER[r] || LATER.cook));
+    } else location.hash = "#/kitchen";
     lastRoute = r;
     paintSync(syncer.status);
   }
@@ -238,9 +246,11 @@ async function main() {
     const avoid = more ? (session?.ideas || []).map(i => i.title) : [];
     session = { phase: "ideas", opts: { ...cookOpts } }; render();
     try {
-      const req = C.ideasRequest({ stock, kit: state.kit, opts: cookOpts, cuisines: cuisinesFor(), recent: recentTitles(avoid) });
+      const cuisines = cuisinesFor();
+      const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: cuisines[0] }) : null;
+      const req = C.ideasRequest({ stock, kit: state.kit, opts: cookOpts, cuisines, recent: recentTitles(avoid), teach });
       const r = await askChecked({ kind: "ideas", ...req, schema: C.IDEAS_SCHEMA, est: C.IDEAS_EST, maxTokens: 4000, effort: "low",
-        check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
+        check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts, map }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
       session = { phase: null, opts: { ...cookOpts }, ideas: r.value, picked: 0, gbp: r.gbp, place };
     } catch (e) { session = { error: e instanceof AiUnavailable ? e.message : `Couldn't make ideas: ${e.message}` }; }
     await saveSession(); render();
@@ -253,9 +263,9 @@ async function main() {
     session = { ...keep, phase: "recipe", error: null }; render();
     try {
       const stock = C.stockContext(state, place);
-      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts });
+      const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
-        check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
+        check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
       session = { ...keep, phase: null, recipe: r.value, notes: r.notes, gbp: r.gbp };
       await commit([["recipe.saved", { recipe: r.value, place, opts }]]);
       if (route() === "cook") location.hash = "#/recipe"; else toast.show(`Recipe ready: ${r.value.title}`);
@@ -311,17 +321,18 @@ async function main() {
       for (const r of cmp.rounds) {
         const opts = { ...r.opts };
         if (!r.idea) {
-          const req = C.ideasRequest({ stock: C.stockContext(state, place), kit: state.kit, opts, cuisines: [r.cuisine], recent: recentTitles(cmp.rounds.map(x => x.idea?.title).filter(Boolean)) });
+          const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: r.cuisine }) : null;
+          const req = C.ideasRequest({ stock: C.stockContext(state, place), kit: state.kit, opts, cuisines: [r.cuisine], recent: recentTitles(cmp.rounds.map(x => x.idea?.title).filter(Boolean)), teach });
           const got = await askChecked({ kind: "compare", ...req, model: C.DEFAULT_MODEL, schema: C.IDEAS_SCHEMA, est: C.IDEAS_EST, maxTokens: 4000, effort: "low",
-            check: d => { const c = checkIdeas(d, { state, place, opts }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
+            check: d => { const c = checkIdeas(d, { state, place, opts, map }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
           r.idea = got.value[0]; cmp.spentGbp += got.gbp; await saveCmp(); render();
         }
         for (const m of Cmp.MODEL_IDS) {
           if (r.recipes[m]) continue;
-          const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts });
+          const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: map ? L.mapLines(map) : null });
           try {
             const got = await askChecked({ kind: "compare", ...req, model: m, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
-              check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
+              check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
             r.recipes[m] = { recipe: got.value, gbp: got.gbp }; cmp.spentGbp += got.gbp;
           } catch (e) {
             if (e instanceof AiUnavailable) throw e;

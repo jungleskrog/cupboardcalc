@@ -1,9 +1,9 @@
 // Writes docs/19-cooking-map.md from map/*.json, for reading and review. Run: node tools/map-doc.mjs
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 const KINDS = [["principle", "Principles"], ["base", "Flavour bases"], ["technique", "Techniques"], ["template", "Templates"], ["ratio", "Ratios"]];
-const entries = readdirSync("map").filter(f => f.endsWith(".json")).flatMap(f => JSON.parse(readFileSync(`map/${f}`, "utf8")));
+const entries = readdirSync("app/map").filter(f => f.endsWith(".json")).flatMap(f => JSON.parse(readFileSync(`app/map/${f}`, "utf8")));
 const byId = new Map(entries.map(e => [e.id, e]));
-let md = `# 19: The cooking map\n\n> Generated from \`map/*.json\` by \`node tools/map-doc.mjs\`: edit the JSON, not this file. ${entries.length} entries.\n\n`;
+let md = `# 19: The cooking map\n\n> Generated from \`app/map/*.json\` by \`node tools/map-doc.mjs\`: edit the JSON, not this file. ${entries.length} entries.\n\n`;
 md += "The map is CupboardCalc's syllabus (docs/02 §1, docs/18 §1). Each entry is one idea; *comes after* lists the ideas it builds on.\n\n";
 md += KINDS.map(([k, label]) => `- [${label}](#${label.toLowerCase().replace(/ /g, "-")}) (${entries.filter(e => e.kind === k).length})`).join("\n") + "\n";
 for (const [k, label] of KINDS) {

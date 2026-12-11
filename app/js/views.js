@@ -9,6 +9,7 @@ import { CUISINES, MODELS } from "./cook.js";
 import { schedule } from "./schedule.js";
 import * as Run from "./run.js";
 import * as Cmp from "./compare.js";
+import { KIND_NAMES } from "./learn.js";
 
 const LEVEL_BARS = { full: 3, some: 2, low: 1, out: 0 };
 const bars = level => `<div class="lvl ${level === "low" ? "low" : ""}" aria-label="${level}">${[1, 2, 3].map(i => `<b class="${i <= LEVEL_BARS[level] ? "" : "e"}"></b>`).join("")}</div>`;
@@ -334,7 +335,7 @@ export function recipeView(session, { products, avail = null }) {
     <header class="mhead"><h1 class="rtitle">${esc(r.title)}</h1></header>
     ${avail?.some(i => i.status === "missing" || i.status === "short") ? `<div class="banner">Some of this isn't in the kitchen now (marked below). Swap it, buy it, or cook it anyway.</div>` : ""}
     <p class="small quiet rsum">${esc(r.cuisine)} · ${Math.round(total)} min · ${r.people} ${r.people === 1 ? "person" : "people"} · ${r.nights} night${r.nights > 1 ? "s" : ""}${session.gbp != null ? ` · written for ${esc(fmtGbp(session.gbp))}` : ""}</p>
-    <div class="card lessoncard"><span class="lesson">Lesson · ${esc(r.lesson.name)}</span><p class="small">${esc(r.lesson.why)}</p></div>
+    <div class="card lessoncard">${r.lesson.map_id ? `<a class="lesson" href="#/map/${esc(r.lesson.map_id)}">Lesson · ${esc(r.lesson.name)} ›</a>` : `<span class="lesson">Lesson · ${esc(r.lesson.name)}</span>`}<p class="small">${esc(r.lesson.why)}</p></div>
     ${(session.notes || []).map(n => `<div class="banner">${esc(n)}</div>`).join("")}
     <div class="recipegrid">
       <section class="card"><h2 class="cardh">You'll use</h2>
@@ -351,7 +352,7 @@ export function recipeView(session, { products, avail = null }) {
       <ol class="steps">${r.steps.map(s => `<li>
         <div class="spread"><span>${esc(s.text)}</span><span class="small quiet nowrap">${s.minutes} min</span></div>
         ${s.cue ? `<div class="small cuechip">⏰ ${esc(s.cue.text)}</div>` : ""}
-        ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}</div>` : ""}
+        ${s.why ? `<div class="why"><b>Why?</b> ${esc(s.why)}${s.map_id ? ` <a class="maplink" href="#/map/${esc(s.map_id)}">on the map ›</a>` : ""}</div>` : ""}
         ${s.taste ? `<div class="taste"><b>Taste:</b> ${esc(s.taste.do)} <span class="quiet">Notice: ${esc(s.taste.notice)}</span></div>` : ""}
       </li>`).join("")}</ol>
     </section>
@@ -515,4 +516,36 @@ export function cookedSheet(c, { aiReady }) {
       : `<div class="used quiet small">${c.hand ? "Nothing in this kitchen to change." : "Nothing to change in the kitchen."}</div>`}</div>
     ${c.hand ? "" : `<p class="small quiet">"?" means CupboardCalc guessed the amount: fix it if it's wrong. Tap a mark to leave that change out.${c.gbp != null ? ` Worked out for ${esc(fmtGbp(c.gbp))}.` : ""}</p>`}
     <div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-action="cookedsave">Confirm</button></div>`;
+}
+
+// ---- the Map tab (mockups 9, M5; docs/18 §5) ----
+const dots = n => `<span class="dots">${[1, 2, 3].map(i => `<i class="${i <= n ? "f" : ""}"></i>`).join("")}</span>`;
+const levelOf = x => (x?.cooked ? 1 : 0);   // levels proper arrive in step 6a
+export function mapView(map, seen, teach) {
+  if (!map) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">Loading the map…</p></section>`;
+  const met = map.list.filter(e => seen.get(e.id)?.cooked).length;
+  return `<header class="mhead"><h1>Map</h1></header>
+    <p class="small quiet rsum">${met} of ${map.list.length} ideas met so far. Every recipe teaches one; they build on each other.</p>
+    ${teach.ready.length ? `<section class="card"><h2 class="cardh">Ready to learn</h2><div class="chips">${teach.ready.slice(0, 8).map(e => `<a class="chip" href="#/map/${esc(e.id)}">${esc(e.name)}</a>`).join("")}</div>
+      <p class="small quiet">Make me a meal picks its lesson from these.</p></section>` : ""}
+    <div class="mapgrid">${KIND_NAMES.map(([k, label]) => `<section><h2 class="s">${label} <em>${map.list.filter(e => e.kind === k).length}</em></h2>
+      <div class="loc">${map.list.filter(e => e.kind === k).map(e => `<a class="item mapitem" href="#/map/${esc(e.id)}"><div class="it-main"><span class="nm">${esc(e.name)}${seen.get(e.id)?.cooked ? `<small>cooked ${seen.get(e.id).cooked}×</small>` : ""}</span>${dots(levelOf(seen.get(e.id)))}</div></a>`).join("")}</div></section>`).join("")}</div>`;
+}
+export function mapEntryView(e, { map, seen, fillings }) {
+  if (!e) return `<header class="mhead"><h1>Map</h1></header><section class="card"><p class="quiet">That idea isn't on the map. <a href="#/map">Back to the map</a></p></section>`;
+  const x = seen.get(e.id);
+  const needs = e.needs.map(id => map.byId.get(id)).filter(Boolean);
+  const leads = map.list.filter(o => o.needs.includes(e.id));
+  return `<header class="mhead"><h1 class="rtitle">${esc(e.name)}</h1></header>
+    <p class="small quiet rsum"><a href="#/map">Map</a> › ${esc(KIND_NAMES.find(k => k[0] === e.kind)?.[1] || e.kind)}${e.cuisines?.length ? ` · ${esc(e.cuisines.join(", "))}` : ""}</p>
+    <section class="card"><div class="lvlrow">${dots(levelOf(x))} ${x?.cooked ? `Met: cooked ${x.cooked} time${x.cooked > 1 ? "s" : ""}.` : "Not met yet."}</div><p>${esc(e.summary)}</p>
+      ${e.taste ? `<div class="taste"><b>Try this:</b> ${esc(e.taste)}</div>` : ""}</section>
+    ${e.slots ? `<h2 class="s">The slots <em>what has filled them</em></h2><div class="slots3">${e.slots.map(sl => `<div class="slot3"><div class="k">${esc(sl)}</div>
+      ${(fillings[sl] || []).length ? `<ul>${fillings[sl].slice(-4).map(f => `<li>${esc(f.with)}</li>`).join("")}</ul>` : `<p class="small quiet">Nothing yet.</p>`}</div>`).join("")}</div>
+      <p class="small quiet">Swap what fills one slot and it's a new dish.</p>` : ""}
+    ${needs.length || leads.length ? `<section class="card">${needs.length ? `<p class="small"><b>Builds on:</b> ${needs.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}
+      ${leads.length ? `<p class="small"><b>Leads to:</b> ${leads.map(n => `<a href="#/map/${esc(n.id)}">${esc(n.name)}</a>`).join(" · ")}</p>` : ""}</section>` : ""}
+    ${x?.meals?.length ? `<h2 class="s">Your meals with it</h2><section class="card">${x.meals.slice(-6).reverse().map(m => `<div class="ing"><span>${esc(m.title)}${m.lesson ? ` <small class="lesson tiny">the lesson</small>` : ""}</span><span class="quiet">${esc(new Date(m.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</span></div>`).join("")}</section>` : ""}
+    <h2 class="s">Cards</h2><section class="card">${e.cards.map(c => `<details class="qa"><summary>${esc(c.q)}</summary><p>${esc(c.a)}</p></details>`).join("")}
+      <p class="small quiet">Tap a question for its answer. Spaced review arrives in step 6b.</p></section>`;
 }

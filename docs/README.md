@@ -20,7 +20,7 @@ first**, then [02: How CupboardCalc teaches](02-learning-approach.md), which exp
 | [15: Stage 2 plan](15-stage-2-plan.md) | Receipts, the API key, the ledger and the £5 cap |
 | [16: Stage 3 plan](16-stage-3-plan.md) | Cook: make me a meal, the cooking screen, finishing, choosing the recipe model |
 | [17: Stage 4 plan](17-stage-4-plan.md) | Easy upkeep: I cooked…, the fridge check, the shopping list |
-| [19: The cooking map](19-cooking-map.md) | **For the cook to review.** The 67 starting ideas, generated from `map/*.json` |
+| [19: The cooking map](19-cooking-map.md) | **For the cook to review.** The 67 starting ideas, generated from `app/map/*.json` |
 | [18: Stages 5–6 plan](18-learning-plan.md) | **Agreed.** The learning layer: the map, lessons that build, levels and fading, flashcards, planning it yourself, the friend's notebook |
 | [11: Code map](11-code-map.md) | Where everything lives and the core ideas |
 | [12: Running it](12-running-it.md) | Installing on iPhone and Mac, connecting sync, developing and testing |

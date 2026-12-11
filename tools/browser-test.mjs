@@ -202,12 +202,13 @@ try {
   // ---- Stage 3a: make me a meal ----
   const msg = data => ({ id: "msg", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(data) }], usage: { input_tokens: 3000, output_tokens: 1500 } });
   const ideasReply = { ideas: [
-    { title: "Feta and aubergine traybake", cuisine: "Greek", minutes: 30, nights: 1, one_line: "Roast aubergine, crumbled feta, oregano.", uses: ["p-aubergine", "p-feta"], to_buy: [], lesson: "browning is flavour" },
+    { title: "Feta and aubergine traybake", cuisine: "Greek", minutes: 30, nights: 1, one_line: "Roast aubergine, crumbled feta, oregano.", uses: ["p-aubergine", "p-feta"], to_buy: [], lesson_id: "principle.browning-is-flavour", lesson: "browning is flavour" },
     { title: "Chicken stir-fry", cuisine: "Chinese", minutes: 15, nights: 1, one_line: "x", uses: [], to_buy: [], lesson: "x" },
     { title: "Spicy bean burger bowls", cuisine: "Mexican", minutes: 20, nights: 1, one_line: "Burgers, eggs, a quick salsa.", uses: ["p-spicy-bean-burger", "p-egg"], to_buy: [], lesson: "acid lifts" } ] };
-  const step = (id, text, minutes, kind, after, extra = {}) => ({ id, text, minutes, kind, after, timer: null, cue: null, why: null, taste: null, ...extra });
+  const step = (id, text, minutes, kind, after, extra = {}) => ({ id, text, minutes, kind, after, timer: null, cue: null, why: null, map_id: null, taste: null, ...extra });
   const recipe = meat => ({ title: "Feta and aubergine traybake", cuisine: "Greek", people: 1, nights: 1, total_minutes: 30,
-    lesson: { name: "Browning is flavour", why: "Colour on the aubergine means taste." }, storage: null,
+    lesson: { name: "Browning is flavour", why: "Colour on the aubergine means taste.", map_id: "principle.browning-is-flavour" }, storage: null,
+    map_ids: ["template.traybake", "technique.roasting-veg"], slots: [{ template: "template.traybake", slot: "Veg", with: "aubergine chunks" }, { template: "template.traybake", slot: "Finish", with: "feta and lemon" }],
     ingredients: [
       { product_id: "p-aubergine", name: "Aubergine", amount: "1", use: { count: 1, share: null }, to_buy: false },
       { product_id: "p-feta", name: "Feta", amount: "half a block", use: { count: null, share: "half" }, to_buy: false },
@@ -216,7 +217,7 @@ try {
     steps: [
       step("s1", "Heat the oven to 200 °C fan.", 1, "active", [], { cue: { text: "Oven on now", lead_minutes: 0 } }),
       step("s2", "Cut the aubergine into chunks, toss with oil and salt.", 5, "active", []),
-      step("s3", "Roast until deep golden.", 22, "waiting", ["s1", "s2"], { why: "Browning is flavour." }),
+      step("s3", "Roast until deep golden.", 22, "waiting", ["s1", "s2"], { why: "Browning is flavour.", map_id: "principle.browning-is-flavour" }),
       step("s4", "Taste a piece, add a squeeze of lemon, taste again; crumble over the feta.", 2, "active", ["s3"], { taste: { do: "Add lemon", notice: "It tastes brighter" } }) ] });
   await check("Make me a meal: three ideas, a non-vegetarian one dropped, the rotation in the request", async () => {
     api.queue = [msg(ideasReply)]; api.bodies = [];
@@ -282,7 +283,7 @@ try {
 
   // ---- 3d: comparing recipe models ----
   const cmpRecipe = (nights, meat = false) => ({ title: "Feta and egg shakshuka", cuisine: "Levantine", people: 1, nights, total_minutes: 25,
-    lesson: { name: "Season in layers", why: "Salt early and late." }, storage: nights > 1 ? { where: "fridge", days: 2, reheat: "Warm through gently." } : null,
+    lesson: { name: "Season in layers", why: "Salt early and late.", map_id: "principle.season-in-layers" }, map_ids: [], slots: [], storage: nights > 1 ? { where: "fridge", days: 2, reheat: "Warm through gently." } : null,
     ingredients: [
       { product_id: "p-egg", name: "Eggs", amount: "2", use: { count: 2, share: null }, to_buy: false },
       { product_id: "p-feta", name: "Feta", amount: "a little", use: { count: null, share: "a little" }, to_buy: false },
@@ -444,6 +445,17 @@ try {
     await until("!!document.querySelector('.cols4 .item[data-pid=p-feta]')");
     const k = await evaluate("({ feta: document.querySelector('.cols4 .item[data-pid=p-feta] .lvl')?.getAttribute('aria-label'), aubOut: !!document.querySelector('details.outs .item[data-pid=p-aubergine]') })");
     if (k.feta !== "low" || !k.aubOut) throw new Error(JSON.stringify(k));
+  });
+  await check("the Map: ideas by kind, Ready to learn, and an idea page with your meal and its slot fillings", async () => {
+    await evaluate("location.hash = '#/map'; true"); await until("document.querySelector('.mapgrid') && document.querySelector('main').textContent.includes('Ready to learn')");
+    const t = await evaluate("document.querySelector('main').innerText");
+    if (!/ideas met so far/.test(t) || !/templates/i.test(t)) throw new Error(t.slice(0, 300));
+    await shot("23-mac-map");
+    await evaluate("location.hash = '#/map/template.traybake'; true");
+    await until("document.querySelector('main').innerText.includes('aubergine chunks') && document.querySelector('main').innerText.includes('Feta and aubergine traybake')");
+    await shot("24-mac-map-entry");
+    await evaluate("location.hash = '#/map/principle.browning-is-flavour'; true");
+    await until("document.querySelector('main').innerText.includes('Met: cooked 1 time')");
   });
   await check("cook again from the Journal: no AI call, today's gaps marked, cooking starts", async () => {
     const before = api.calls;

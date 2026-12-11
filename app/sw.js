@@ -2,12 +2,13 @@
 // The browser origin is shared with other apps (docs/08 §2): this worker only ever touches caches whose
 // names start "cupboardcalc-", and never intercepts other origins (Google's sign-in and Drive go straight through).
 // Bump VERSION when the file list changes.
-const VERSION = "cupboardcalc-v1";
+const VERSION = "cupboardcalc-v2";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest", "css/app.css",
   "js/main.js", "js/db.js", "js/events.js", "js/sync.js", "js/gdrive.js", "js/syncer.js", "js/renew.js", "js/config.js",
   "js/kitchen.js", "js/quickadd.js", "js/ui.js", "js/views.js", "js/prices.js", "js/ai.js", "js/receipt.js",
-  "js/cook.js", "js/checks.js", "js/schedule.js", "js/run.js", "js/finish.js", "js/compare.js", "js/upkeep.js",
+  "js/cook.js", "js/checks.js", "js/schedule.js", "js/run.js", "js/finish.js", "js/compare.js", "js/upkeep.js", "js/learn.js",
+  "map/principles.json", "map/bases.json", "map/techniques.json", "map/templates.json", "map/ratios.json",
   "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
 ];
 
