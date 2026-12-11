@@ -59,7 +59,7 @@ function stockOf(state, place) {
 }
 
 /** Three ideas: keep the good ones, drop the rest. */
-export function checkIdeas(raw, { state, place, opts, map = null }) {
+export function checkIdeas(raw, { state, place, opts, map = null, allowBuy = opts.cheap !== "cheap" }) {
   const has = stockOf(state, place);
   const problems = [], ideas = [];
   for (const i of (raw?.ideas || []).slice(0, 3)) {
@@ -68,7 +68,7 @@ export function checkIdeas(raw, { state, place, opts, map = null }) {
     const bad = notVegetarian(`${i.title} ${i.one_line}`, allowed);
     if (bad.length) { problems.push(`"${i.title}" isn't vegetarian (${bad.join(", ")}).`); continue; }
     if (opts.quick && i.minutes > 33) { problems.push(`"${i.title}" takes ${i.minutes} minutes; quick means 30 or less.`); continue; }
-    if (opts.cheap === "cheap" && (i.to_buy || []).length) { problems.push(`"${i.title}" needs things to buy, but the cook chose cheap.`); continue; }
+    if (!allowBuy && (i.to_buy || []).length) { problems.push(`"${i.title}" needs something to buy, but the kitchen has plenty: use only what's there.`); continue; }
     ideas.push({ title: String(i.title).slice(0, 90), cuisine: String(i.cuisine || "").slice(0, 30), minutes: Math.max(5, Math.min(600, +i.minutes || 30)),
       nights: Math.max(1, Math.min(3, +i.nights || 1)), one_line: String(i.one_line || "").slice(0, 200), uses, to_buy: (i.to_buy || []).map(String).slice(0, 3),
       lesson: String(i.lesson || "").slice(0, 60), lesson_id: map && map.byId.has(i.lesson_id) ? i.lesson_id : null });

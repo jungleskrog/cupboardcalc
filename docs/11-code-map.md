@@ -37,6 +37,7 @@ the browser loads is exactly what's in `app/`.
 | `app/js/upkeep.js` | Easy upkeep (pure): "I cooked…" request, schema, `checkCooked`, `handRows`, `cookedEvents`; `shoppingList`; Inspire me request and `checkInspire` |
 | `app/js/learn.js` | The map in use (pure): `indexMap`, `exposure`, `teachNext`, `mapLines`, `slotFillings`, `metIds`; answers per idea; **`levels`** (Shown/Named/Yours with drops), `nextStep`, `namedIds`; `cardSchedule`, `dueCards` (Review); plan coaching (`COACH_SYSTEM`, `checkCoach`, `coachEvents`, `planIdea`); reflection replies and ingredient cards (requests, schemas, checks) |
 | `app/js/notebook.js` | The friend's notebook (pure): request, schema, `checkMoves`, `notebook` (name, sources, moves), `moveLines` |
+| `app/js/foods.js` | The food list (pure): ~190 foods with count word, place, life, basic; `foodFor`, `suggest` (own items first), `countWords` |
 | `app/js/config.js` | Public settings: the Google OAuth client id, version, the return address |
 | `tests/*.test.js` | Node's test runner (`npm test`): events, sync rounds, renewal rules, Drive helpers, storage safety |
 | `tools/serve.mjs` | Local server: `npm run serve` → http://localhost:8732/ |

@@ -146,3 +146,32 @@ test("requests carry the stock, the kit, the rules and the rotation", () => {
   assert.match(r.text, /Kit: Fan oven, Gas hob, Air fryer, Rice cooker, Scales/);
   assert.match(r.text, /30 minutes or less/);
 });
+
+import { RECIPE_SCHEMA, fromFlat } from "../app/js/cook.js";
+test("the recipe format is flat (no nested 'or null' parts) and converts to the app's shape", () => {
+  assert.ok(!JSON.stringify(RECIPE_SCHEMA).includes("anyOf"), "no anyOf in the recipe schema");
+  const flat = { title: "T", cuisine: "Greek", people: 1, nights: 2, total_minutes: 20, lesson_name: "Acid", lesson_why: "Lifts", lesson_map_id: "principle.acid-brightens",
+    storage_where: "fridge", storage_days: 3, storage_reheat: "Warm", map_ids: [], slots: [],
+    ingredients: [{ product_id: "", name: "Water", amount: "1 l", use_count: -1, use_share: "none", to_buy: false }, { product_id: "p-egg", name: "Eggs", amount: "2", use_count: 2, use_share: "none", to_buy: false }],
+    steps: [{ id: "s1", text: "Boil", minutes: 8, kind: "waiting", after: [], timer_minutes: 8, timer_label: "Eggs", cue_text: "", cue_lead: 0, why: "", map_id: "", taste_do: "", taste_notice: "", taste_options: [], taste_answer: -1, predict_q: "Why?", predict_options: ["a", "b"], predict_answer: 1, friend: -1, detail: [] }] };
+  const r = fromFlat(flat);
+  assert.equal(r.lesson.map_id, "principle.acid-brightens"); assert.deepEqual(r.storage, { where: "fridge", days: 3, reheat: "Warm" });
+  assert.equal(r.ingredients[0].product_id, null); assert.deepEqual(r.ingredients[1].use, { count: 2, share: null });
+  assert.deepEqual(r.steps[0].timer, { minutes: 8, label: "Eggs" }); assert.equal(r.steps[0].cue, null); assert.equal(r.steps[0].taste, null);
+  assert.equal(r.steps[0].predict.answer, 1); assert.equal(r.steps[0].friend, null); assert.equal(r.steps[0].detail, null); assert.equal(r.steps[0].why, null);
+  assert.equal(fromFlat(r), r, "an already-converted recipe is left alone");
+});
+
+import { allowsBuying, LOW_STOCK } from "../app/js/cook.js";
+test("to buy only when the kitchen is low (or rich); never on cheap", () => {
+  const plenty = { count: LOW_STOCK + 5 }, low = { count: 3 };
+  assert.equal(allowsBuying({ cheap: "normal" }, plenty), false);
+  assert.equal(allowsBuying({ cheap: "normal" }, low), true);
+  assert.equal(allowsBuying({ cheap: "rich" }, plenty), true);
+  assert.equal(allowsBuying({ cheap: "cheap" }, low), false);
+  const state = K.reduce([]);
+  const r = C.ideasRequest({ stock: { lines: [], always: [], count: 20 }, kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1, cheap: "normal" }, cuisines: ["Greek", "Thai", "Korean"], recent: [] });
+  assert.match(r.system, /nothing to buy/);
+  const { ideas, problems } = checkIdeas({ ideas: [{ title: "Needs sumac", cuisine: "Levantine", minutes: 20, nights: 1, one_line: "x", uses: [], to_buy: ["Sumac"], lesson_id: "", lesson: "x" }] }, { state, place: "home", opts: { cheap: "normal" }, allowBuy: false });
+  assert.equal(ideas.length, 0); assert.match(problems[0], /kitchen has plenty/);
+});

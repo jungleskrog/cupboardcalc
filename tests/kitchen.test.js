@@ -133,3 +133,17 @@ test("fridge check: still here stops asking for half a life; going off means use
   const again = mk(...K.addStock("home", "p-coriander"), t0 + 13 * day);
   assert.equal(fresh([p, add, still, off, again], t0 + 13 * day), null);
 });
+
+test("switching an item between level and count doesn't make it look out (the cook's report)", () => {
+  const events = [ev(K.newProduct({ name: "Bananas", location: "side" })), ev(K.addStock("home", "p-banana"))];
+  events.push(ev(K.editProduct("p-banana", { amount: "count" })));
+  let it = K.reduce(events).stock.get("home").get("p-banana");
+  assert.equal(it.count, 1);
+  assert.ok(!K.isOut(it, K.reduce(events).products.get("p-banana")));
+  events.push(ev(K.setCount("home", "p-banana", 6)), ev(K.editProduct("p-banana", { amount: "level" })));
+  const s = K.reduce(events); it = s.stock.get("home").get("p-banana");
+  assert.equal(it.level, "full"); assert.ok(!K.isOut(it, s.products.get("p-banana")));
+  const kiwi = K.productId("Kiwis");
+  const out = [ev(K.newProduct({ name: "Kiwis" })), ev(K.addStock("home", kiwi)), ev(K.setLevel("home", kiwi, "out")), ev(K.editProduct(kiwi, { amount: "count" }))];
+  assert.ok(K.isOut(K.reduce(out).stock.get("home").get(kiwi), K.reduce(out).products.get(kiwi)), "something already out stays out");
+});

@@ -4,8 +4,9 @@ import { openDb, makeStore } from "./db.js";
 import { makeEvent, toArchive, readArchive } from "./events.js";
 import { createSyncer } from "./syncer.js";
 import * as K from "./kitchen.js";
-import { parseQuick, guessLocation } from "./quickadd.js";
-import { $, esc, ago, SPROUT, createSheet, createToast } from "./ui.js";
+import { parseQuick, guessLocation, TIDY_SYSTEM, TIDY_SCHEMA, tidyText, checkTidy } from "./quickadd.js";
+import { suggest } from "./foods.js";
+import { $, esc, ago, SPROUT, ICONS, createSheet, createToast } from "./ui.js";
 import * as V from "./views.js";
 import * as R from "./receipt.js";
 import { callJson, AiUnavailable } from "./ai.js";
@@ -57,13 +58,13 @@ async function main() {
   app.innerHTML = `
     <aside class="side">
       <div class="brand">${SPROUT}CupboardCalc</div>
-      <nav class="sidenav">${TABS.filter(t => t[0] !== "settings").map(([k, l]) => `<a href="#/${k}" data-tab="${k}"><i></i>${l}</a>`).join("")}</nav>
+      <nav class="sidenav">${TABS.filter(t => t[0] !== "settings").map(([k, l]) => `<a href="#/${k}" data-tab="${k}">${ICONS[k]}${l}</a>`).join("")}</nav>
       <div class="grow"></div>
-      <nav class="sidenav"><a href="#/settings" data-tab="settings"><i></i>Settings</a></nav>
+      <nav class="sidenav"><a href="#/settings" data-tab="settings">${ICONS.settings}Settings</a></nav>
       <div class="syncline" data-sync></div>
     </aside>
     <main class="main" id="view"></main>
-    <nav class="tabbar">${TABS.map(([k, l]) => `<a href="#/${k}" data-tab="${k}"><i></i>${l}</a>`).join("")}</nav>
+    <nav class="tabbar">${TABS.map(([k, l]) => `<a href="#/${k}" data-tab="${k}">${ICONS[k]}${l}</a>`).join("")}</nav>
     <div id="sheet" class="sheet"></div>
     <div id="toast" class="toast" role="status"></div>`;
   const sheet = createSheet($("#sheet"));
@@ -177,24 +178,49 @@ async function main() {
     cardBusy = null; if (sheetFor?.pid === pid) sheet.update(itemHtml(pid));
   }
   function openQuickAdd() {
-    toast.hide(); qaChoices.clear(); sheetFor = { kind: "qa" };
+    toast.hide(); qaChoices.clear(); qaTidy = null; sheetFor = { kind: "qa" };
     sheet.open(V.quickAddSheet(state.places.get(place)?.name || "Home"), { closed: () => { sheetFor = null; } });
   }
-  const qaItems = () => parseQuick($("#qa")?.value || "", state.products);
-  const paintQa = () => { const el = $("#qaprev"); if (el) el.innerHTML = V.quickAddPreview(qaItems(), qaChoices); };
+  let qaTidy = null, qaTimer = null;                       // Haiku's tidy-up of the current line, if it's for this exact text
+  const qaText = () => ($("#qa")?.value || "").trim();
+  const qaItems = () => (qaTidy && qaTidy.text === qaText() ? qaTidy.items : parseQuick(qaText(), state.products));
+  const paintQa = () => {
+    const el = $("#qaprev"); if (el) el.innerHTML = V.quickAddPreview(qaItems(), qaChoices);
+    const st = $("#qatidy"); if (st) st.textContent = qaTidy?.busy ? "Tidying…" : qaTidy && qaTidy.text === qaText() ? "Tidied ✓" : "";
+    const frag = ($("#qa")?.value || "").split(",").at(-1).trim().replace(/^(?:\d+\s*(?:x\s*)?|a\s+|an\s+|some\s+|half\s+a\s+(?:bag\s+of\s+)?)/i, "");
+    const sug = $("#qasug"); if (sug) sug.innerHTML = V.quickAddSuggestions(suggest(frag, [...state.products.values()]));
+  };
+  function scheduleTidy() {
+    clearTimeout(qaTimer);
+    const text = qaText();
+    if (!aiReady() || text.length < 3) return;
+    qaTimer = setTimeout(async () => {
+      if (text !== qaText()) return;
+      qaTidy = { text, busy: true, items: parseQuick(text, state.products) }; paintQa();
+      try {
+        const r = await callJson({ key: apiKey, events, model: C.DEFAULT_MODEL, system: TIDY_SYSTEM, content: [{ type: "text", text: tidyText(text, state.products) }], schema: TIDY_SCHEMA,
+          maxTokens: 2500, effort: "low", estUsd: estimateUsd(C.DEFAULT_MODEL, { textTokens: 1500, maxOut: 2500 }), kind: "quick add", record: (type, data) => commit([[type, data]]) });
+        const items = checkTidy(r.data, state.products);
+        qaTidy = items.length ? { text, items } : null;
+      } catch (e) { qaTidy = null; console.warn("tidy", e); }
+      if (sheetFor?.kind === "qa") paintQa();
+    }, 1200);
+  }
   async function saveQuickAdd() {
     const items = qaItems();
     if (!items.length) return;
     const list = [];
     for (const it of items) {
-      if (!it.known) {
-        const c = qaChoices.get(it.product) || {};
-        const amount = c.amount || it.amount;
-        list.push(K.newProduct({ name: it.name, location: c.location || guessLocation(it.name), amount, pack: amount === "count" ? it.n || 1 : null }));
-      }
-      list.push(K.addStock(place, it.product, it.n && (it.known ? state.products.get(it.product).amount === "count" : (qaChoices.get(it.product)?.amount || it.amount) === "count") ? it.n : null));
+      const c = qaChoices.get(it.product) || {};
+      const amount = it.known ? state.products.get(it.product).amount : c.amount || it.amount;
+      const level = c.level || it.level || null;
+      if (!it.known) list.push(K.newProduct({ name: it.name, location: c.location || it.location || guessLocation(it.name), amount, pack: 1, unit: it.unit,
+        freshDays: it.life || null, always: c.always ?? it.always }));
+      if (amount === "count") list.push(K.addStock(place, it.product, it.n || 1));
+      else if (it.known && level) list.push(K.setLevel(place, it.product, level));        // "half a bag of spinach" says how much is there now
+      else { list.push(K.addStock(place, it.product)); if (level && level !== "full") list.push(K.setLevel(place, it.product, level)); }
     }
-    sheet.close();
+    sheet.close(); qaTidy = null;
     await commit(list, { undoText: `Added ${items.length} item${items.length > 1 ? "s" : ""}` });
   }
 
@@ -280,7 +306,7 @@ async function main() {
       const teach = map ? L.teachNext(map, L.exposure(events, state.undone), { cuisine: cuisines[0] }) : null;
       const req = C.ideasRequest({ stock, kit: state.kit, opts: cookOpts, cuisines, recent: recentTitles(avoid), teach, friend: N.moveLines(nbook().moves) });
       const r = await askChecked({ kind: "ideas", ...req, schema: C.IDEAS_SCHEMA, est: C.IDEAS_EST, maxTokens: 4000, effort: "low",
-        check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts, map }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
+        check: d => { const c = checkIdeas(d, { state, place, opts: cookOpts, map, allowBuy: C.allowsBuying(cookOpts, stock) }); return { ok: c.ideas.length > 0, problems: c.problems, value: c.ideas }; } });
       session = { phase: null, opts: { ...cookOpts }, ideas: r.value, picked: 0, gbp: r.gbp, place };
     } catch (e) { session = { error: e instanceof AiUnavailable ? e.message : `Couldn't make ideas: ${e.message}` }; }
     await saveSession(); render();
@@ -296,7 +322,7 @@ async function main() {
       const friend = nbook().moves;
       const req = C.recipeRequest({ idea, stock, kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)) });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
-        check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
+        check: d => { const c = checkRecipe(C.fromFlat(d), { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
       session = { ...keep, phase: null, recipe: r.value, notes: r.notes, gbp: r.gbp };
       await commit([["recipe.saved", { recipe: r.value, place, opts }]]);
       if (route() === "cook") location.hash = "#/recipe"; else toast.show(`Recipe ready: ${r.value.title}`);
@@ -369,7 +395,7 @@ async function main() {
       const idea = L.planIdea(plan.coach, plan.text, plan.focus), friend = nbook().moves;
       const req = C.recipeRequest({ idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: L.mapLines(map), met: L.metIds(L.exposure(events, state.undone)), friend: N.moveLines(friend), named: L.namedIds(L.levels(events, state.undone)) });
       const r = await askChecked({ kind: "recipe", ...req, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
-        check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
+        check: d => { const c = checkRecipe(C.fromFlat(d), { state, place, opts, kit: state.kit, map, friend }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
       session = { recipe: r.value, notes: r.notes, gbp: r.gbp, fromPlan: true };
       await commit([["recipe.saved", { recipe: r.value, place, opts, fromPlan: true }]]);
       await saveSession();
@@ -420,7 +446,7 @@ async function main() {
           const req = C.recipeRequest({ idea: r.idea, stock: C.stockContext(state, place), kit: state.kit, opts, mapList: map ? L.mapLines(map) : null, met: L.metIds(L.exposure(events, state.undone)), named: L.namedIds(L.levels(events, state.undone)) });
           try {
             const got = await askChecked({ kind: "compare", ...req, model: m, schema: C.RECIPE_SCHEMA, est: C.RECIPE_EST, maxTokens: 16000, effort: "medium",
-              check: d => { const c = checkRecipe(d, { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
+              check: d => { const c = checkRecipe(C.fromFlat(d), { state, place, opts, kit: state.kit, map }); return { ok: !c.problems.length, problems: c.problems, value: c.recipe, notes: c.notes }; } });
             r.recipes[m] = { recipe: got.value, gbp: got.gbp }; cmp.spentGbp += got.gbp;
           } catch (e) {
             if (e instanceof AiUnavailable) throw e;
@@ -695,6 +721,9 @@ async function main() {
     // quick add
     if (d.qaLoc) { const [pid, loc] = d.qaLoc.split(":"); qaChoices.set(pid, { ...qaChoices.get(pid), location: loc }); paintQa(); return; }
     if (d.qaAmount) { const [pid, am] = d.qaAmount.split(":"); qaChoices.set(pid, { ...qaChoices.get(pid), amount: am }); paintQa(); return; }
+    if (d.qaLevel) { const [pid, l] = d.qaLevel.split(":"); qaChoices.set(pid, { ...qaChoices.get(pid), level: l }); paintQa(); return; }
+    if (d.qaAlways) { const it = qaItems().find(x => x.product === d.qaAlways); const cur = qaChoices.get(d.qaAlways) || {}; qaChoices.set(d.qaAlways, { ...cur, always: !(cur.always ?? it?.always) }); paintQa(); return; }
+    if (d.sug) { const q = $("#qa"); const parts = q.value.split(","); parts[parts.length - 1] = (parts.length > 1 ? " " : "") + d.sug; q.value = parts.join(",") + ", "; q.focus(); paintQa(); scheduleTidy(); return; }
     if (d.action === "qasave") return saveQuickAdd();
     if (d.action === "quickadd") return openQuickAdd();
     // first run
@@ -738,13 +767,13 @@ async function main() {
     if (f.id === "placeform") { const n = $("#newplace").value.trim(); if (n) await commit([K.addPlace(n)], { undoText: `Added ${n}` }); return; }
     if (f.id === "editform") {
       const fd = new FormData(f), pid = f.dataset.pid;
-      const changes = { name: String(fd.get("name")).trim() || pname(pid), amount: fd.get("amount"), pack: fd.get("pack") ? +fd.get("pack") : null,
+      const changes = { name: String(fd.get("name")).trim() || pname(pid), amount: fd.get("amount"), pack: fd.get("pack") ? +fd.get("pack") : null, unit: String(fd.get("unit") || "").trim().toLowerCase() || null,
         freshDays: fd.get("freshDays") ? +fd.get("freshDays") : null, always: !!fd.get("always"), veg: fd.get("vegcheck") ? "check" : "yes" };
       await commit([K.editProduct(pid, changes)], { undoText: `Saved ${changes.name}` });
     }
   });
   app.addEventListener("input", e => {
-    if (e.target.id === "qa") paintQa();
+    if (e.target.id === "qa") { paintQa(); scheduleTidy(); }
     if (e.target.id === "rqname" && pending?.answers) {
       const a = pending.answers[pending.idx], name = e.target.value;
       a.name = name; const ex = state.products.get(K.productId(name)); a.existing = ex ? ex.id : null;

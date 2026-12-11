@@ -42,7 +42,7 @@ export function usualLife(product) {
   for (const [re, d] of LIFE) if (re.test(n)) return d;
   return product.location === "fridge" ? 10 : product.location === "side" ? 10 : null;
 }
-const EDITABLE = ["name", "location", "amount", "pack", "freshDays", "always", "veg"];
+const EDITABLE = ["name", "location", "amount", "pack", "freshDays", "always", "veg", "unit"];
 
 // ---- names and ids ----
 const KEEP_S = new Set(["molasses", "hummus", "houmous", "couscous", "asparagus", "swiss", "grass", "cress"]);
@@ -64,13 +64,14 @@ export const productId = name => "p-" + normalName(name).replace(/[^a-z0-9]+/g, 
 export const placeId = name => "pl-" + normalName(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // ---- building events (returned as [type, data] for makeEvent) ----
-export function newProduct({ name, location = "cupboard", amount = "level", pack = null, freshDays = null, always = false, veg = "yes" }) {
+export function newProduct({ name, location = "cupboard", amount = "level", pack = null, freshDays = null, always = false, veg = "yes", unit = null }) {
   const clean = String(name || "").trim().replace(/\s+/g, " ");
   if (!clean) throw new Error("A product needs a name.");
   if (!LOCATION_NAMES[location]) throw new Error(`Unknown location: ${location}`);
   if (!["level", "count"].includes(amount)) throw new Error(`Unknown amount type: ${amount}`);
   return ["product.add", { product: { id: productId(clean), name: clean[0].toUpperCase() + clean.slice(1), location, amount,
-    pack: amount === "count" ? Math.max(1, +pack || 1) : null, freshDays: freshDays ? +freshDays : null, always: !!always, veg } }];
+    pack: amount === "count" ? Math.max(1, +pack || 1) : null, freshDays: freshDays ? +freshDays : null, always: !!always, veg,
+    unit: amount === "count" && unit ? String(unit).trim().toLowerCase().slice(0, 20) : null } }];
 }
 export const addStock = (place, product, n = null) => ["stock.add", n ? { place, product, n: +n } : { place, product }];
 export const setLevel = (place, product, level) => {
@@ -115,7 +116,16 @@ export function reduce(events) {
       case "product.add": if (e.product?.id && !s.products.has(e.product.id)) s.products.set(e.product.id, { ...e.product }); break;
       case "product.edit": {
         const p = s.products.get(e.target);
-        if (p) for (const [k, v] of Object.entries(e.changes || {})) if (EDITABLE.includes(k)) p[k] = v;
+        if (!p) break;
+        const before = p.amount;
+        for (const [k, v] of Object.entries(e.changes || {})) if (EDITABLE.includes(k)) p[k] = v;
+        // switching how it's kept must not make an item look "out": something you had stays had
+        if (before !== p.amount) for (const items of s.stock.values()) {
+          const it = items.get(p.id);
+          if (!it) continue;
+          if (p.amount === "count" && it.count <= 0 && it.level !== "out") it.count = Math.max(1, p.pack || 1);
+          if (p.amount === "level" && it.level === "out" && it.count > 0) it.level = "full";
+        }
         break;
       }
       case "stock.add": {
@@ -175,7 +185,7 @@ export function kitchenView(state, place, now = Date.now(), filter = "") {
     const p = state.products.get(it.product);
     if (!p) continue;
     if (f && !normalName(p.name).includes(f)) continue;
-    const row = { id: p.id, name: p.name, amount: p.amount, count: it.count, level: it.level, location: it.location || p.location,
+    const row = { id: p.id, name: p.name, amount: p.amount, unit: p.unit || null, count: it.count, level: it.level, location: it.location || p.location,
       fresh: freshness(it, p, now), always: p.always, veg: p.veg, addedAt: it.addedAt };
     if (isOut(it, p)) out.out.push(row);
     else if (p.always) out.always.push(row);

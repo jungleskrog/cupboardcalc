@@ -52,6 +52,8 @@ Updates arrive by themselves: the app checks for a newer version whenever it ope
 ### The notebook (Stage 5)
 - Settings › **Notebook**: her name (optional; shown as "…'s rule"), then **Add something she sent**: paste from your Notes app → *Read it* → keep the moves that are really hers → *Keep*. Her moves then turn up in recipes (on the steps that follow them) and on the map.
 
+- **Quick add** takes details: "2 tins chickpeas, half a bag of spinach, frozen peas". Suggestions appear as you type (your own items first). A moment after you stop, AI tidies the line (spelling, matching what you have, amounts, places). Tick **Always have** on basics right there.
+
 ### Receipts (Stage 2)
 - *＋ Add* › **Scan a receipt**: take a photo (or choose one). On the Mac you can also drop a photo onto the window.
 - Lay the receipt flat, in good light, the whole length in the photo (long receipts are fine).

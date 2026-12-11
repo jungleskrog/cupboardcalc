@@ -96,7 +96,7 @@ test("answers are counted per idea; met ideas feed predict-first", () => {
   const seen = new Map([["principle.acid-brightens", { cooked: 2 }], ["template.dal", { cooked: 0 }]]);
   assert.deepEqual(L.metIds(seen), ["principle.acid-brightens"]);
   const rr = recipeRequest({ idea: { title: "x", cuisine: "Greek", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, met: [] });
-  assert.match(rr.system, /predict is null on every step/);
+  assert.match(rr.system, /predict_q is "" on every step/);
 });
 
 test("reflection replies and ingredient cards are checked", () => {
@@ -133,7 +133,7 @@ test("levels: Shown after one meal; Named after 3 meals and a right answer; Your
 test("fading: the request asks for short steps on Named ideas, and sub-steps survive the checks", () => {
   const rr = recipeRequest({ idea: { title: "x", cuisine: "Italian", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 }, named: ["base.soffritto"] });
   assert.match(rr.system, /Fading help: .*base\.soffritto/);
-  assert.match(recipeRequest({ idea: { title: "x", cuisine: "Italian", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 } }).system, /detail is null on every step/);
+  assert.match(recipeRequest({ idea: { title: "x", cuisine: "Italian", one_line: "y" }, stock: stockContext(K.reduce([]), "home"), kit: K.DEFAULT_KIT, opts: { people: 1, nights: 1 } }).system, /detail is \[\] on every step/);
 });
 
 test("review: only met ideas' cards; right answers space out (1, 3, 7… days); a miss comes back in minutes", () => {

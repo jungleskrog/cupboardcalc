@@ -83,10 +83,23 @@ try {
     await click("[data-qa-loc='p-aubergine:side']");
     await click("[data-action=qasave]");
     await until("document.querySelector('.item[data-pid=p-feta]') && document.querySelector('.item[data-pid=p-aubergine]')");
-    const where = await evaluate("({ feta: document.querySelector('.item[data-pid=p-feta]').closest('.locsec').querySelector('h2').textContent, aub: document.querySelector('.item[data-pid=p-aubergine]').closest('.locsec').querySelector('h2').textContent, eggs: document.querySelector('.item[data-pid=p-egg] .count').textContent })");
-    if (!/Fridge/.test(where.feta) || !/Side/.test(where.aub) || where.eggs !== "6") throw new Error(JSON.stringify(where));
+    const where = await evaluate("({ feta: document.querySelector('.item[data-pid=p-feta]').closest('.locsec').querySelector('h2').textContent, aub: document.querySelector('.item[data-pid=p-aubergine]').closest('.locsec').querySelector('h2').textContent, eggs: parseInt(document.querySelector('.item[data-pid=p-egg] .count').textContent) })");
+    if (!/Fridge/.test(where.feta) || !/Side/.test(where.aub) || where.eggs !== 6) throw new Error(JSON.stringify(where));
   });
   await shot("3-phone-kitchen");
+  await check("tab icons are drawn; quick add suggests names and understands places and amounts", async () => {
+    if (await evaluate("document.querySelectorAll('.tabbar svg.tabicon').length") !== 5) throw new Error("tab icons missing");
+    await click("[data-action=quickadd]"); await until("document.querySelector('#qa')");
+    await evaluate("(() => { const q = document.querySelector('#qa'); q.value = 'frozen peas, 3 bananas, chi'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()");
+    await until("document.querySelector('[data-sug=Chickpeas]')");
+    await click("[data-sug=Chickpeas]");
+    await until("document.querySelector('#qa').value.includes('Chickpeas') && document.querySelectorAll('.qarow').length === 3");
+    const t = await evaluate("document.querySelector('#qaprev').innerText");
+    if (!/\+3 bananas/.test(t) || !/\+1 tin/.test(t)) throw new Error(t);
+    if (!(await evaluate("!!document.querySelector(\"[data-qa-loc='p-pea:freezer'].on\")"))) throw new Error("frozen peas not in the freezer");
+    await sleep(250); await shot("30-phone-quick-add-v2");
+    await click(".sheet [data-close]");
+  });
   await check("everything survives a reload", async () => {
     await send("Page.reload"); await until("document.querySelector('.item[data-pid=p-feta]') && document.querySelectorAll('.chip[data-pid]').length >= 10");
   });
@@ -103,7 +116,7 @@ try {
   });
   await check("a row's quick action (what a swipe shows) takes one off a count", async () => {
     await click(".item[data-pid=p-aubergine] [data-act=minus]");
-    await until("document.querySelector('.item[data-pid=p-aubergine] .count')?.textContent === '1'");
+    await until("parseInt(document.querySelector('.item[data-pid=p-aubergine] .count')?.textContent) === 1");
   });
   await check("an always-there item can be marked as run out", async () => {
     await click(".chip[data-pid=p-salt]");
@@ -171,7 +184,7 @@ try {
     if (!(await evaluate("!!document.querySelector('[data-rq-ignore].on')"))) throw new Error("the bag wasn't preset to ignore");
     await click("[data-rq-next]"); await until("document.querySelector('[data-rq-save]')");
     await click("[data-rq-save]");
-    await until("document.querySelector('.item[data-pid=p-spicy-bean-burger] .count')?.textContent === '8'");
+    await until("parseInt(document.querySelector('.item[data-pid=p-spicy-bean-burger] .count')?.textContent) === 8");
     await until("!document.querySelector('.item[data-pid=p-beef-mince]')");
   });
   await check("the cost is in the shared ledger, and the cap stops the next call with a notice", async () => {
@@ -373,7 +386,7 @@ try {
     if (marks !== "✓?") throw new Error(marks);
     await sleep(250); await shot("20-phone-i-cooked");
     await click("[data-action=cookedsave]");
-    await until("document.querySelector('.item[data-pid=p-egg] .count')?.textContent === '2' && document.querySelector('.cols4 .item[data-pid=p-rice] .lvl.low')");
+    await until("parseInt(document.querySelector('.item[data-pid=p-egg] .count')?.textContent) === 2 && document.querySelector('.cols4 .item[data-pid=p-rice] .lvl.low')");
     await evaluate("location.hash = '#/journal'; true"); await until("document.querySelector('main').innerText.includes('Cooked without CupboardCalc')");
   });
   await check("I cooked… by hand (no AI): tick it myself, name it, confirm", async () => {
@@ -381,7 +394,7 @@ try {
     await openKitchen(); await click("[data-action=icooked]"); await until("document.querySelector('[data-action=cookedhand]')");
     await click("[data-action=cookedhand]"); await until("document.querySelector('#cookedtitle')");
     await evaluate("document.querySelector('#cookedtitle').value = 'Cheese toastie'; true");
-    await click("[data-crlvl='p-tofu:out']"); await click("[data-action=cookedsave]");
+    await click("[data-cr='p-tofu:-1']"); await click("[data-action=cookedsave]");
     await until("document.querySelector('details.outs .item[data-pid=p-tofu]')");
     if (api.calls !== before) throw new Error("called the API");
   });

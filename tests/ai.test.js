@@ -46,3 +46,13 @@ test("a billed reply is recorded even when it's unusable", async () => {
   await assert.rejects(callJson({ ...base, http: reply(200, { content: [{ type: "text", text: "{" }], usage: { input_tokens: 100, output_tokens: 10 } }), record: async (t, d) => rec.push(d) }));
   assert.equal(rec.length, 1);
 });
+
+test("if the API refuses the schema as too complex, it asks once more in plain JSON mode", async () => {
+  const calls = [];
+  const http = async (url, opts) => { const body = JSON.parse(opts.body); calls.push(body);
+    if (body.output_config.format) return { status: 400, ok: false, json: async () => ({ error: { message: "The compiled grammar is too large, which would cause performance issues." } }) };
+    return { status: 200, ok: true, json: async () => ({ content: [{ type: "text", text: 'Here you go: {"a": 1}' }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 } }) }; };
+  const r = await callJson({ ...base, http, record: async () => {} });
+  assert.deepEqual(r.data, { a: 1 });
+  assert.equal(calls.length, 2); assert.equal(calls[1].output_config.format, undefined); assert.match(calls[1].system, /matches this JSON Schema/);
+});

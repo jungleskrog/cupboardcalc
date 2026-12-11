@@ -47,3 +47,13 @@ export function createToast(root) {
     hide,
   };
 }
+
+/** Tab icons: simple line drawings in the current text colour. */
+const IC = d => `<svg class="tabicon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+export const ICONS = {
+  kitchen: IC('<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14"/><path d="M8.5 5.5v2M8.5 13v3.5"/>'),
+  cook: IC('<circle cx="10" cy="13" r="6.5"/><path d="M16.2 11.2 22 8.5"/><path d="M7.5 6.5c0-1.2 1-1.6 1-2.8M11 6.5c0-1.2 1-1.6 1-2.8" opacity=".7"/>'),
+  map: IC('<path d="M3 6.5 9 4l6 2.5 6-2.5v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>'),
+  journal: IC('<path d="M5 4.5A2 2 0 0 1 7 2.5h12v16H7a2 2 0 0 0-2 2z"/><path d="M5 20.5a2 2 0 0 0 2 1h12v-3"/><path d="M9 7h6M9 10.5h4"/>'),
+  settings: IC('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>'),
+};

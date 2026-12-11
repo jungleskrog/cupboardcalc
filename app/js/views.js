@@ -5,6 +5,7 @@ import { LOCATIONS, LOCATION_NAMES, LEVELS, KIT, STARTERS, kitchenView, describe
 import { guessLocation } from "./quickadd.js";
 import { APP_VERSION } from "./config.js";
 import { fmtGbp } from "./prices.js";
+import { countWords } from "./foods.js";
 import { CUISINES, MODELS } from "./cook.js";
 import { schedule } from "./schedule.js";
 import * as Run from "./run.js";
@@ -13,7 +14,7 @@ import { KIND_NAMES, LEVEL_NAMES, nextStep } from "./learn.js";
 
 const LEVEL_BARS = { full: 3, some: 2, low: 1, out: 0 };
 const bars = level => `<div class="lvl ${level === "low" ? "low" : ""}" aria-label="${level}">${[1, 2, 3].map(i => `<b class="${i <= LEVEL_BARS[level] ? "" : "e"}"></b>`).join("")}</div>`;
-const amountOf = r => (r.amount === "count" ? `<span class="count">${r.count}</span>` : bars(r.level));
+const amountOf = r => (r.amount === "count" ? `<span class="count">${esc(countWords(r.count, r.unit))}</span>` : bars(r.level));
 
 function row(r) {
   const acts = r.amount === "count"
@@ -90,7 +91,7 @@ export function itemSheet(state, place, pid, { card = null, cardBusy = false, ai
   return `
     <h2 class="sheet-title">${esc(p.name)}</h2>
     <p class="small quiet">${esc(state.places.get(place)?.name || "")}${p.always ? " · always there" : ""}${it.addedAt ? ` · in since ${esc(ago(it.addedAt))}` : ""}</p>
-    <div class="field">${p.amount === "count" ? "HOW MANY" : "HOW MUCH"}</div>${amount}
+    <div class="field">${p.amount === "count" ? `HOW MANY${p.unit ? ` ${esc(p.unit.toUpperCase())}` : ""}` : "HOW MUCH"}</div>${amount}
     <div class="field">WHERE IT LIVES</div>
     <div class="chips">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-move="${k}">${l}</button>`).join("")}</div>
     ${card ? `<div class="card ingcard"><p class="small">${esc(card.what)}</p>
@@ -104,7 +105,9 @@ export function itemSheet(state, place, pid, { card = null, cardBusy = false, ai
         <div class="field">KEPT AS</div>
         <div class="seg"><label><input type="radio" name="amount" value="level"${p.amount === "level" ? " checked" : ""}>A level</label><label><input type="radio" name="amount" value="count"${p.amount === "count" ? " checked" : ""}>A count</label></div>
         <div class="two">
-          <label class="field">IN A PACK<input name="pack" type="number" min="1" max="99" value="${esc(p.pack ?? "")}" placeholder="—"></label>
+          <label class="field">COUNTED AS<input name="unit" value="${esc(p.unit ?? "")}" maxlength="20" placeholder="e.g. tins, bananas"></label>
+          <label class="field">ONE BUY ADDS<input name="pack" type="number" min="1" max="99" value="${esc(p.pack ?? "")}" placeholder="1"></label>
+        </div><div class="two">
           <label class="field">USUALLY LASTS (DAYS)<input name="freshDays" type="number" min="1" max="999" value="${esc(p.freshDays ?? "")}" placeholder="keeps"></label>
         </div>
         <label class="check"><input type="checkbox" name="always"${p.always ? " checked" : ""}> Always there (assume it's in until it runs out)</label>
@@ -121,26 +124,36 @@ export function quickAddSheet(placeName) {
     <h2 class="sheet-title">Add to ${esc(placeName)}</h2>
     <label class="btn scanbtn"><input type="file" id="receiptfile" accept="image/*" hidden>📷 Scan a receipt</label>
     <p class="small quiet center">or type what you've got</p>
-    <form id="qaform"><input id="qa" autocomplete="off" placeholder="2 aubergines, feta, a dozen eggs"></form>
-    <p class="small quiet">Separate items with commas. Numbers count things; no number (or a weight) means a full pack.</p>
+    <form id="qaform"><input id="qa" autocomplete="off" autocapitalize="off" placeholder="2 tins chickpeas, half a bag of spinach, frozen peas"></form>
+    <div id="qasug" class="chips tight"></div>
+    <p class="small quiet">Write it how you'd say it, with commas between things: amounts ("3 tins", "half a bag", "nearly out") and places ("frozen") are understood. <span id="qatidy"></span></p>
     <div id="qaprev"></div>`;
 }
 
 export function quickAddPreview(items, choices) {
   if (!items.length) return "";
+  const LV = ["full", "some", "low"];
   return `<div class="loc">${items.map((it, i) => {
     const c = choices.get(it.product) || {};
-    const loc = it.known ? it.location : c.location || guessLocation(it.name);
+    const loc = it.known ? it.location : c.location || it.location || guessLocation(it.name);
     const amount = it.known ? it.amount : c.amount || it.amount;
+    const level = c.level || it.level || "full";
+    const always = c.always ?? it.always;
+    const adds = amount === "count" ? `+${esc(countWords(it.n || 1, it.unit))}` : esc(level);
     return `<div class="qarow" data-i="${i}">
       <div class="spread"><span><b>${esc(it.name[0].toUpperCase() + it.name.slice(1))}</b> ${it.known ? `<small class="quiet">· ${esc(LOCATION_NAMES[loc])}</small>` : `<small class="newtag">new</small>`}</span>
-      <span class="small">${amount === "count" ? `+${it.n || "a pack"}` : "full"}</span></div>
-      ${it.known ? "" : `<div class="chips tight">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-qa-loc="${esc(it.product)}:${k}">${l}</button>`).join("")}
-        <span class="qasep"></span><button class="pill${amount === "count" ? " on" : ""}" data-qa-amount="${esc(it.product)}:count">Count</button><button class="pill${amount === "level" ? " on" : ""}" data-qa-amount="${esc(it.product)}:level">Level</button></div>`}
+      <span class="small">${adds}</span></div>
+      ${it.known ? (amount === "level" ? `<div class="chips tight">${LV.map(l => `<button class="pill${level === l ? " on" : ""}" data-qa-level="${esc(it.product)}:${l}">${l}</button>`).join("")}</div>` : "")
+      : `<div class="chips tight">${LOCATIONS.map(([k, l]) => `<button class="pill${k === loc ? " on" : ""}" data-qa-loc="${esc(it.product)}:${k}">${l}</button>`).join("")}</div>
+        <div class="chips tight"><button class="pill${amount === "count" ? " on" : ""}" data-qa-amount="${esc(it.product)}:count">Count</button><button class="pill${amount === "level" ? " on" : ""}" data-qa-amount="${esc(it.product)}:level">Level</button>
+        ${amount === "level" ? LV.map(l => `<button class="pill soft${level === l ? " on" : ""}" data-qa-level="${esc(it.product)}:${l}">${l}</button>`).join("") : ""}
+        <button class="pill${always ? " on" : ""}" data-qa-always="${esc(it.product)}">Always have</button></div>`}
     </div>`;
   }).join("")}</div>
   <div class="row end"><button class="btn" data-action="qasave">Add ${items.length} item${items.length > 1 ? "s" : ""}</button></div>`;
 }
+
+export const quickAddSuggestions = list => list.map(f => `<button class="chip${f.mine ? " mine" : ""}" data-sug="${esc(f.name)}">${esc(f.name)}</button>`).join("");
 
 export function budgetNote(b) {
   if (b.capped) return `<div class="banner bad"><b>AI paused until ${esc(b.backOn)}.</b> This month's ${esc(fmtGbp(b.cap))} is used. Everything else works as normal.</div>`;
