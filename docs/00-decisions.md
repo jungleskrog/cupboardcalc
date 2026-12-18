@@ -99,6 +99,7 @@ one it replaces.
 | D89 | 2026-12-12 | **Removing a notebook entry** is one undo of its `notebook.add`; its moves go with it, and undo brings everything back | The cook needed to delete entries; the log stays append-only |
 | D90 | 2026-12-12 | **Rich never adds shopping**: something to buy only when the kitchen is low (under 8 items) or the cook mentions shopping in *Anything else*; Cheap never | Rich suggested buying a hard cheese with a full kitchen |
 | D91 | 2026-12-12 | **Use-by on each item**: *Use it soon* and a date picker in the item's sheet; the cook's date beats the usual life (under 3 days: use soon; last day: now; past: check); restocking clears it. The usual-life field shows its default | The cook couldn't mark yoghurt as going out of date |
+| D92 | 2026-12-18 | **Own app id**: manifest `id` is `/cupboardcalc/`, not `./` | The spec resolves `id` against the origin, so `./` gave both CupboardCalc and Tsundoku Tracker the same Chrome app id (`https://jungleskrog.github.io/`); installing CupboardCalc took over Tsundoku's installed Mac app |
 
 ## Proposed, awaiting the cook's yes
 

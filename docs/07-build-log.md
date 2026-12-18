@@ -6,6 +6,7 @@ What each stage produced, newest first. Decisions themselves are in 00; this say
 
 | Date | Stage | What was done |
 |---|---|---|
+| 2026-12-18 | 0.20.1 (fix) | Opening the installed *Tsundoku Tracker* Mac app showed CupboardCalc: both manifests had `"id": "./"`, which resolves to the origin, so Chrome saw one app. Each app now has its own id (D92); offline caches bumped (cupboardcalc-v13, Tsundoku antilibrary-v23). The cook reinstalls both |
 | 2026-12-12 | Notebook and use-by | notebook.js recipe in NOTE_SCHEMA, checkHerRecipe, notebook.recipe, recipeLines, herIdea, herText, moves skipped when their source is removed; views notebookView, herView; main readHer, cookHer, removeHer; cook.js ASKS_TO_BUY, allowsBuying (Rich no longer buys); kitchen.js stock.useby, daysToUseBy in freshness and daysLeft; item sheet use-by row. Tests: 128 Node, 48 browser |
 | 2026-12-12 | First-meal fixes | cook.js plate rule, feedbackLines, PORTIONS/portionLine, cook.portion event; nights from the idea; chat.js (CHAT_SYSTEM/SCHEMA, chatText, checkChat, thread); views chatView/askSheet, Journal Talk about it, Ask button; finish note 1500 chars and opens the chat; reflection reply 2-4 sentences. Tests: 126 Node, 46 browser |
 | 2026-12-12 | Cooking clock | run.js planMinutes/pause/resume/lineUp/clock; Where am I? panel; now-line by the clock; prompts: ready-made first; notice text de-duplicated. Tests: 123 Node, 45 browser |

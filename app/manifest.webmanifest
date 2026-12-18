@@ -2,7 +2,7 @@
   "name": "CupboardCalc",
   "short_name": "CupboardCalc",
   "description": "Your kitchen, good vegetarian meals from it, and the intuition behind them.",
-  "id": "./",
+  "id": "/cupboardcalc/",
   "start_url": "./#/kitchen",
   "scope": "./",
   "display": "standalone",
